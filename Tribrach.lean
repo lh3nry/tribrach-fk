@@ -4,6 +4,7 @@ import Tribrach.Link
 import Tribrach.Package
 import Tribrach.Contract
 import Tribrach.Logic
+import Tribrach.Stratified
 import Tribrach.Triage
 import Tribrach.Cards
 import Tribrach.Impact
