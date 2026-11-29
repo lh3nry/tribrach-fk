@@ -407,36 +407,122 @@ theorem diff_reports_weaker (base head : Report) (k : String) (b h : Claim)
 def failing (entries : List Entry) (on : List Change) : List String :=
   (entries.filter (fun e => e.changes.any on.contains)).map (·.key)
 
+/-! ## Owners
+
+A project can say who owns its contracts, so a host (a CI step, a review
+app) can ask an owner to approve a change that weakens a claim or changes a
+contract's revision. Core only says who owns what; it never enforces
+approval.
+
+The owners file, `tribrach.owners.v1`, is an ordered list of rules. A rule's
+`match` is a contract id (`meters.start`), a prefix ending in `*`
+(`meters.*`), or `*` alone, which also covers claims without a contract. As
+in a CODEOWNERS file, the last rule that matches wins. -/
+
+structure OwnerRule where
+  pattern : String
+  owners : List String
+
+/-- A pattern without its last character. -/
+def OwnerRule.stem (r : OwnerRule) : String := String.ofList r.pattern.toList.dropLast
+
+def OwnerRule.matches (r : OwnerRule) (contract : Option String) : Bool :=
+  r.pattern == "*" ||
+    match contract with
+    | some id => if r.pattern.endsWith "*" then id.startsWith r.stem else id == r.pattern
+    | none => false
+
+/-- The owners of a claim's contract: the last matching rule's, or none. -/
+def ownersOf (rules : List OwnerRule) (contract : Option String) : List String :=
+  match (rules.filter (·.matches contract)).getLast? with
+  | some r => r.owners
+  | none => []
+
+/-- **The last matching rule wins.** -/
+theorem ownersOf_last (rules : List OwnerRule) (r : OwnerRule) (c : Option String)
+    (h : r.matches c = true) : ownersOf (rules ++ [r]) c = r.owners := by
+  simp [ownersOf, List.filter_append, h]
+
+/-- A rule after every match changes nothing for claims it doesn't match. -/
+theorem ownersOf_skip (rules : List OwnerRule) (r : OwnerRule) (c : Option String)
+    (h : r.matches c = false) : ownersOf (rules ++ [r]) c = ownersOf rules c := by
+  simp [ownersOf, List.filter_append, h]
+
+/-- Changes an owner should approve: a claim got weaker, was refuted or
+removed, or its contract's revision or stamp changed. -/
+def Change.needsOwner : Change → Bool
+  | .weaker | .refuted | .removed | .revised => true
+  | .added | .stronger => false
+
+def Entry.contract (e : Entry) : Option String := (e.head <|> e.base).bind (·.contract)
+
+/-- Owners whose approval the diff asks for, sorted, without repeats. -/
+def approvals (rules : List OwnerRule) (entries : List Entry) : List String :=
+  let os := (entries.filter (·.changes.any Change.needsOwner)).flatMap (ownersOf rules ·.contract)
+  (os.eraseDups.toArray.qsort (· < ·)).toList
+
+def OwnerRule.issues (r : OwnerRule) : List String :=
+  (if r.pattern.isEmpty then ["a rule with an empty match"] else []) ++
+  (if r.stem.toList.contains '*' then [s!"{r.pattern}: `*` may only end a match"] else []) ++
+  (if r.owners.isEmpty || r.owners.any (·.isEmpty) then [s!"{r.pattern}: owners must be a non-empty list of names"] else [])
+
+/-- Read a `tribrach.owners.v1` file. -/
+def ownersFromJson? (j : Json) : Except String (List OwnerRule) := do
+  let fmt ← j.getObjValAs? String "format"
+  if fmt != "tribrach.owners.v1" then throw s!"format {fmt}, want tribrach.owners.v1"
+  let rs ← j.getObjValAs? (Array Json) "rules"
+  let rules ← rs.toList.mapM fun r => do
+    return { pattern := ← r.getObjValAs? String "match", owners := (← r.getObjValAs? (Array String) "owners").toList : OwnerRule }
+  let problems := rules.flatMap OwnerRule.issues
+  if !problems.isEmpty then throw ("; ".intercalate problems)
+  return rules
+
+def readOwners (path : String) : IO (List OwnerRule) := do
+  let j ← IO.ofExcept (Json.parse (← IO.FS.readFile path))
+  match ownersFromJson? j with
+  | .ok r => pure r
+  | .error e => throw (IO.userError s!"TR0604 {path} isn't a tribrach.owners.v1 file: {e}; Lean: Tribrach.Evidence.ownersFromJson?; fix: see schema/owners.schema.json")
+
 def Claim.brief (c : Claim) : Json :=
   Json.mkObj ([("level", Json.str c.level.name), ("statement", Json.str c.statement)] ++
     (c.revision.map (fun n => [("revision", (n : Json))])).getD [] ++
     (c.stamp.map (fun s => [("stamp", Json.str s)])).getD [])
 
-def Entry.toJson (e : Entry) : Json :=
-  Json.mkObj ([("key", Json.str e.key), ("changes", Json.arr (e.changes.map (Json.str ·.name)).toArray)] ++
-    (e.base.map (fun c => [("base", c.brief)])).getD [] ++
-    (e.head.map (fun c => [("head", c.brief)])).getD [])
+def strs (xs : List String) : Json := Json.arr (xs.map Json.str).toArray
 
-def diffJson (base head : Report) : Json :=
+def Entry.toJson (e : Entry) (owners : List String := []) : Json :=
+  Json.mkObj ([("key", Json.str e.key), ("changes", strs (e.changes.map (·.name)))] ++
+    (e.base.map (fun c => [("base", c.brief)])).getD [] ++
+    (e.head.map (fun c => [("head", c.brief)])).getD [] ++
+    (if owners.isEmpty then [] else [("owners", strs owners)]))
+
+/-- The diff as `tribrach.evidence-diff.v1`. With owner rules, each entry
+names its owners and `approvals` lists the owners asked to approve. -/
+def diffJson (base head : Report) (rules : List OwnerRule := []) : Json :=
   let es := diff base head
   let count (c : Change) := (es.filter (·.changes.contains c)).length
-  Json.mkObj [("format", Json.str "tribrach.evidence-diff.v1"),
+  Json.mkObj ([("format", Json.str "tribrach.evidence-diff.v1"),
     ("base", Json.mkObj [("title", Json.str base.title), ("level", Json.str base.level.name)]),
     ("head", Json.mkObj [("title", Json.str head.title), ("level", Json.str head.level.name)]),
     ("counts", Json.mkObj (Change.all.map fun c => (c.name, (count c : Json)))),
-    ("entries", Json.arr (es.map Entry.toJson).toArray)]
+    ("entries", Json.arr (es.map (fun e => e.toJson (ownersOf rules e.contract))).toArray)] ++
+    (if rules.isEmpty then [] else [("approvals", strs (approvals rules es))]))
 
-def renderDiff (base head : Report) : String :=
+def renderDiff (base head : Report) (rules : List OwnerRule := []) : String :=
   let es := diff base head
   let cell (s : String) := s.replace "|" "\\|"
   let lvl (c : Option Claim) := (c.map (fun c => s!"{c.level.name}{(c.revision.map (s!" (rev {·})")).getD ""}")).getD "—"
   let lines := [s!"# Evidence changes: {head.title}", "",
     s!"Overall: **{base.level.name}** → **{head.level.name}**.", ""] ++
     (if es.isEmpty then ["No claim changed.", ""] else
-      ["| Change | Claim | Base | Head |", "| --- | --- | --- | --- |"] ++
+      (if rules.isEmpty then ["| Change | Claim | Base | Head |", "| --- | --- | --- | --- |"]
+       else ["| Change | Claim | Base | Head | Owners |", "| --- | --- | --- | --- | --- |"]) ++
       es.map (fun e =>
         let st := ((e.head <|> e.base).map (·.statement)).getD e.key
-        s!"| {", ".intercalate (e.changes.map (·.name))} | {cell st} | {lvl e.base} | {lvl e.head} |") ++ [""])
+        let own := if rules.isEmpty then "" else s!" {cell (", ".intercalate (ownersOf rules e.contract))} |"
+        s!"| {", ".intercalate (e.changes.map (·.name))} | {cell st} | {lvl e.base} | {lvl e.head} |{own}") ++ [""]) ++
+    (let a := approvals rules es
+     if a.isEmpty then [] else [s!"Approval asked from: {", ".intercalate a}.", ""])
   "\n".intercalate lines
 
 def readReport (path : String) : IO Report := do
@@ -445,23 +531,28 @@ def readReport (path : String) : IO Report := do
   | .ok r => pure r
   | .error e => throw (IO.userError s!"TR0602 {path} isn't a tribrach.evidence.v1 report: {e}; Lean: Tribrach.Evidence.Report.fromJson?; fix: write it with `lake exe report --json`")
 
-/-- `diff BASE.json HEAD.json [--json] [--fail-on weaker,refuted,…]`: what
-changed between two reports. Exits 1 when an entry has a change named in
+/-- `diff BASE.json HEAD.json [--json] [--fail-on weaker,refuted,…] [--owners OWNERS.json]`:
+what changed between two reports, and with an owners file, whose approval
+each change asks for. Exits 1 when an entry has a change named in
 `--fail-on`, so CI decides what blocks. -/
 def diffMain (args : List String) : IO UInt32 := do
-  let rec parse : List String → List String × Bool × List String
-    | "--json" :: rest => let (p, _, f) := parse rest; (p, true, f)
-    | "--fail-on" :: cs :: rest => let (p, j, f) := parse rest; (p, j, cs.splitOn "," ++ f)
-    | a :: rest => let (p, j, f) := parse rest; (a :: p, j, f)
-    | [] => ([], false, [])
-  let (paths, json, failOn) := parse args
+  let rec parse : List String → List String × Bool × List String × Option String
+    | "--json" :: rest => let (p, _, f, o) := parse rest; (p, true, f, o)
+    | "--fail-on" :: cs :: rest => let (p, j, f, o) := parse rest; (p, j, cs.splitOn "," ++ f, o)
+    | "--owners" :: path :: rest => let (p, j, f, _) := parse rest; (p, j, f, some path)
+    | a :: rest => let (p, j, f, o) := parse rest; (a :: p, j, f, o)
+    | [] => ([], false, [], none)
+  let (paths, json, failOn, ownersPath) := parse args
   let some on := failOn.mapM Change.ofName?
     | IO.eprintln s!"TR0603 --fail-on takes {", ".intercalate (Change.all.map (·.name))}"; return 2
   let [b, h] := paths
-    | IO.eprintln "usage: report diff BASE.json HEAD.json [--json] [--fail-on weaker,refuted]"; return 2
+    | IO.eprintln "usage: report diff BASE.json HEAD.json [--json] [--fail-on weaker,refuted] [--owners OWNERS.json]"; return 2
   let base ← readReport b
   let head ← readReport h
-  if json then IO.println (diffJson base head).pretty else IO.print (renderDiff base head)
+  let rules ← match ownersPath with
+    | some p => readOwners p
+    | none => pure []
+  if json then IO.println (diffJson base head rules).pretty else IO.print (renderDiff base head rules)
   let bad := failing (diff base head) on
   if bad.isEmpty then return 0
   IO.eprintln s!"{bad.length} claim(s) changed in a way --fail-on names: {", ".intercalate bad}"

@@ -15,6 +15,7 @@ From the repository root:
 needs them all). `reports` are `tribrach.evidence.v1` documents with their
 overall level, each claim's key, and the keys used twice. `diffs` pair a
 base and a head report with `diffJson` (`tribrach.evidence-diff.v1`).
+`owners` is an owners file with lookups, and `ownedDiff` a diff with it.
 -/
 
 open Lean (Json)
@@ -91,6 +92,28 @@ def diffs : List (String × String × Report × Report) := [
     { title := "Change", sections := [{ name := "Compatibility", claims := [rev 2 "0123456789abcdef"] }] },
     { title := "Change", sections := [{ name := "Contracts", claims := [rev 2 "0123456789abcdef"] }] })]
 
+def ownerRules : List OwnerRule := [
+  { pattern := "*", owners := ["maintainers"] },
+  { pattern := "meters.*", owners := ["parking-team"] },
+  { pattern := "meters.start", owners := ["parking-team", "payments-team"] },
+  { pattern := "gate", owners := ["site-team"] }]
+
+def lookups : List (Option String) :=
+  [none, some "meters.start", some "meters.stop", some "meters", some "gate", some "gates", some "zones.open"]
+
+def ownersJson : Json := Json.mkObj [
+  ("file", Json.mkObj [("format", Json.str "tribrach.owners.v1"),
+    ("rules", Json.arr (ownerRules.map fun r => Json.mkObj [("match", Json.str r.pattern), ("owners", strs r.owners)]).toArray)]),
+  ("lookups", Json.arr (lookups.map fun c => Json.mkObj [("contract", (c.map Json.str).getD Json.null),
+    ("owners", strs (ownersOf ownerRules c))]).toArray)]
+
+def ownedBase : Report :=
+  { title := "Change", sections := [{ name := "Rules", claims := [seats, tickets] }, { name := "Compatibility", claims := [rev 2 "0123456789abcdef"] }] }
+
+def ownedHead : Report :=
+  { title := "Change", sections := [{ name := "Rules", claims := [withLevel seats .proved, withLevel tickets .assumed] },
+    { name := "Compatibility", claims := [rev 3 "fedcba9876543210"] }] }
+
 def reportCase (id about : String) (r : Report) : Json :=
   Json.mkObj [("id", Json.str id), ("about", Json.str about), ("report", r.toJson),
     ("expect", Json.mkObj [("level", Json.str r.level.name),
@@ -99,12 +122,15 @@ def reportCase (id about : String) (r : Report) : Json :=
 
 def file : Json := Json.mkObj [
   ("format", Json.str "tribrach.conformance.evidence.v1"),
-  ("about", Json.str "How evidence combines and how claims are keyed, and how two reports compare. combine: Level.best (a refutation wins, else the strongest piece; unknown with none) and Level.all (the weakest; proved with none). reports: tribrach.evidence.v1 documents with the overall level (Level.all of the claims), each claim's key in order (contract:<id>, else <section>/<subject>) and the keys used more than once. diffs: base and head reports and their tribrach.evidence-diff.v1 (claims matched by key; refuted when newly refuted, else weaker or stronger by level; revised when the revision or stamp changed; removed, added; unchanged claims left out; base order, then new claims). Written by tools/EvidenceCases.lean."),
+  ("about", Json.str "How evidence combines and how claims are keyed, and how two reports compare. combine: Level.best (a refutation wins, else the strongest piece; unknown with none) and Level.all (the weakest; proved with none). reports: tribrach.evidence.v1 documents with the overall level (Level.all of the claims), each claim's key in order (contract:<id>, else <section>/<subject>) and the keys used more than once. diffs: base and head reports and their tribrach.evidence-diff.v1 (claims matched by key; refuted when newly refuted, else weaker or stronger by level; revised when the revision or stamp changed; removed, added; unchanged claims left out; base order, then new claims). owners: a tribrach.owners.v1 file (match an exact contract id, a prefix ending in *, or * for every claim including those without a contract; the last matching rule wins) and lookups; ownedDiff: a diff with those owners. Written by tools/EvidenceCases.lean."),
   ("levels", levelsJson Level.all_levels),
   ("combine", Json.arr (combineCases.map combineJson).toArray),
   ("reports", Json.arr (reports.map fun (i, a, r) => reportCase i a r).toArray),
   ("diffs", Json.arr (diffs.map fun (i, a, b, h) => Json.mkObj [("id", Json.str i), ("about", Json.str a),
-    ("base", b.toJson), ("head", h.toJson), ("expect", diffJson b h)]).toArray)]
+    ("base", b.toJson), ("head", h.toJson), ("expect", diffJson b h)]).toArray),
+  ("owners", ownersJson),
+  ("ownedDiff", Json.mkObj [("about", Json.str "a diff with the owners file above: each entry names its owners, and approvals lists who is asked for weaker, refuted, removed or revised claims, sorted"),
+    ("base", ownedBase.toJson), ("head", ownedHead.toJson), ("expect", diffJson ownedBase ownedHead ownerRules)])]
 
 def main (args : List String) : IO UInt32 := do
   let text := file.pretty ++ "\n"

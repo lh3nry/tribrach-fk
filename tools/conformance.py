@@ -520,7 +520,25 @@ def brief(c):
             **{k: c[k] for k in ("revision", "stamp") if k in c}}
 
 
-def evidence_diff(base, head):
+def rule_matches(rule, contract):
+    pat = rule["match"]
+    if pat == "*":
+        return True
+    if contract is None:
+        return False
+    return contract.startswith(pat[:-1]) if pat.endswith("*") else contract == pat
+
+
+def owners_of(rules, contract):
+    """The last matching rule's owners (tribrach.owners.v1)."""
+    hits = [r for r in rules if rule_matches(r, contract)]
+    return hits[-1]["owners"] if hits else []
+
+
+NEEDS_OWNER = {"weaker", "refuted", "removed", "revised"}
+
+
+def evidence_diff(base, head, rules=None):
     """tribrach.evidence-diff.v1, as Tribrach.Evidence.diffJson writes it."""
     bs, hs = keyed(base), keyed(head)
     find = lambda k, cs: next((c for kk, c in cs if kk == k), None)
@@ -534,11 +552,22 @@ def evidence_diff(base, head):
     for k, h in hs:
         if find(k, bs) is None:
             entries.append({"key": k, "changes": ["added"], "head": brief(h)})
-    return {"format": "tribrach.evidence-diff.v1",
-            "base": {"title": base["title"], "level": evidence_expect(base)["level"]},
-            "head": {"title": head["title"], "level": evidence_expect(head)["level"]},
-            "counts": {c: sum(c in e["changes"] for e in entries) for c in CHANGES},
-            "entries": entries}
+    out = {"format": "tribrach.evidence-diff.v1",
+           "base": {"title": base["title"], "level": evidence_expect(base)["level"]},
+           "head": {"title": head["title"], "level": evidence_expect(head)["level"]},
+           "counts": {c: sum(c in e["changes"] for e in entries) for c in CHANGES},
+           "entries": entries}
+    if rules:
+        asked = set()
+        for e in entries:
+            claim = next(c for k, c in (keyed(head) + keyed(base)) if k == e["key"])
+            owners = owners_of(rules, claim.get("contract"))
+            if owners:
+                e["owners"] = owners
+            if NEEDS_OWNER & set(e["changes"]):
+                asked |= set(owners)
+        out["approvals"] = sorted(asked)
+    return out
 
 
 def report(label, got, want):
@@ -588,6 +617,11 @@ def main():
         failed |= report(f"evidence: {c['id']} level field", c["report"]["level"], c["expect"]["level"])
     for c in ev["diffs"]:
         failed |= report(f"evidence: diff {c['id']}", evidence_diff(c["base"], c["head"]), c["expect"])
+    rules = ev["owners"]["file"]["rules"]
+    for c in ev["owners"]["lookups"]:
+        failed |= report(f"evidence: owners of {c['contract']}", owners_of(rules, c["contract"]), c["owners"])
+    od = ev["ownedDiff"]
+    failed |= report("evidence: diff with owners", evidence_diff(od["base"], od["head"], rules), od["expect"])
     sys.exit(1 if failed else 0)
 
 
