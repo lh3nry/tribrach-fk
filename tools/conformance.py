@@ -460,6 +460,39 @@ def run_tables(spec, case, patterns):
                      for n, rows in db.items()}}
 
 
+# --- evidence.json: combining evidence and keying claims -------------------
+
+LEVELS = ["refuted", "unknown", "assumed", "observed", "tested", "checked", "proved"]
+
+
+def level_best(ls):
+    """Several pieces for one claim: a refutation wins, else the strongest."""
+    if not ls:
+        return "unknown"
+    if "refuted" in ls:
+        return "refuted"
+    return max(ls, key=LEVELS.index)
+
+
+def level_all(ls):
+    """A claim that needs every one: the weakest decides."""
+    return min(ls, key=LEVELS.index) if ls else "proved"
+
+
+def claim_key(section, claim):
+    return f"contract:{claim['contract']}" if "contract" in claim else f"{section}/{claim['subject']}"
+
+
+def evidence_expect(doc):
+    claims = [(s["name"], c) for s in doc["sections"] for c in s["claims"]]
+    keys = [claim_key(n, c) for n, c in claims]
+    dups = []
+    for k in keys:
+        if keys.count(k) > 1 and k not in dups:
+            dups.append(k)
+    return {"level": level_all([c["level"] for _, c in claims]), "keys": keys, "duplicates": dups}
+
+
 def report(label, got, want):
     ok = got == want
     print(f"{'ok  ' if ok else 'FAIL'} {label}")
@@ -497,6 +530,14 @@ def main():
     patterns = {c["name"]: c for c in pt["cases"]}
     for c in tb["cases"]:
         failed |= report(f"tables: {c['id']}", run_tables(tb, c, patterns), c["outcome"])
+    ev = json.loads((CASES / "evidence.json").read_text())
+    failed |= report("evidence: levels", ev["levels"], LEVELS)
+    for c in ev["combine"]:
+        got = {"pieces": c["pieces"], "best": level_best(c["pieces"]), "all": level_all(c["pieces"])}
+        failed |= report(f"evidence: combine {c['pieces']}", got, c)
+    for c in ev["reports"]:
+        failed |= report(f"evidence: {c['id']}", evidence_expect(c["report"]), c["expect"])
+        failed |= report(f"evidence: {c['id']} level field", c["report"]["level"], c["expect"]["level"])
     sys.exit(1 if failed else 0)
 
 

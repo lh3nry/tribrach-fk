@@ -291,7 +291,12 @@ with the revision and stamp; `Claim.key` matches claims across reports by
 contract id, or by section and subject (`TR0601` when two share a key).
 Printed reports carry `provenance`: the commit (`--commit` or `GITHUB_SHA`),
 the pinned core revision from `lake-manifest.json`, the Lean version and
-`--tool name=version`. Reports kept in the repository leave it out. Example: `examples/booking-race` (`lake exe report`,
+`--tool name=version`. Reports kept in the repository leave it out. The format is
+`schema/evidence.schema.json`; `tools/check_captures.py REPORT.json` also
+checks the two rules a schema can't say (the overall level is the weakest
+claim's, and keys are unique), and `tests/conformance/evidence.json`
+(written by `tools/EvidenceCases.lean`) records how levels combine and
+claims are keyed. Example: `examples/booking-race` (`lake exe report`,
 [REPORT.md](../examples/booking-race/REPORT.md)). The migration readiness
 report (#35) is planned as sections of this format.
 ## Tables and store adapters
