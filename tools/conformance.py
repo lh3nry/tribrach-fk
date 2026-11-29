@@ -307,6 +307,115 @@ def wire(schema, text):
         return {"error": True}
 
 
+# --- tables.json: the reference store -------------------------------------
+
+def check_holds(check, row, patterns=None):
+    """One table check on one row; every check but notNull passes on null."""
+    v = row.get(check["column"])
+    k = check["kind"]
+    if k == "notNull":
+        return v is not None
+    if v is None:
+        return True
+    num = isinstance(v, int) and not isinstance(v, bool)
+    if k == "range":
+        return num and check.get("min", v) <= v <= check.get("max", v)
+    if k == "multipleOf":
+        return num and v % check["n"] == 0
+    if k == "length":
+        return isinstance(v, str) and check.get("min", 0) <= len(v) <= check.get("max", len(v))
+    if k == "pattern":
+        return isinstance(v, str) and pattern_matches(check, v)
+    if k == "oneOf":
+        return isinstance(v, str) and v in check["values"]
+    if k == "equals":
+        return v == check["value"] and type(v) is type(check["value"])
+    if k == "shape":
+        try:
+            read_wire(check["schema"], v)
+            return True
+        except WireError:
+            return False
+    raise ValueError(f"unknown check {k}")
+
+
+class Refused(Exception):
+    def __init__(self, reason, detail):
+        self.reason, self.detail = reason, detail
+
+
+def key(row, cols):
+    return [row.get(c) for c in cols]
+
+
+def insert(tables, db, name, row, patterns):
+    t = tables[name]
+    cols = {c["name"] for c in t["columns"]}
+    for c in row:
+        if c not in cols:
+            raise Refused("unknown-column", c)
+    for ch in t["checks"]:
+        if not check_holds(ch, row, patterns):
+            raise Refused("check", ch["id"])
+    rows = db[name]
+    if any(key(r, t["primaryKey"]) == key(row, t["primaryKey"]) for r in rows):
+        raise Refused("primary-key", ",".join(t["primaryKey"]))
+    for u in t["unique"]:
+        if None not in key(row, u) and any(key(r, u) == key(row, u) for r in rows):
+            raise Refused("unique", ",".join(u))
+    for fk in t["foreignKeys"]:
+        k = key(row, fk["columns"])
+        if None not in k and not any(key(r, fk["refColumns"]) == k for r in db[fk["table"]]):
+            raise Refused("foreign-key", f"{','.join(fk['columns'])}->{fk['table']}")
+    rows.append(dict(row))
+
+
+def delete_rows(tables, db, name, gone, depth):
+    if depth == 0:
+        raise Refused("cascade-depth", name)
+    db[name] = [r for r in db[name] if r not in gone]
+    for child in tables.values():
+        for fk in child["foreignKeys"]:
+            if fk["table"] != name:
+                continue
+            refs = [key(g, fk["refColumns"]) for g in gone]
+            kids = [r for r in db[child["name"]]
+                    if None not in key(r, fk["columns"]) and key(r, fk["columns"]) in refs]
+            if not kids:
+                continue
+            if fk["onDelete"] == "restrict":
+                raise Refused("restrict", f"{child['name']}.{','.join(fk['columns'])}->{name}")
+            if fk["onDelete"] == "setNull":
+                for r in db[child["name"]]:
+                    if r in kids:
+                        for c in fk["columns"]:
+                            r[c] = None
+            else:
+                delete_rows(tables, db, child["name"], kids, depth - 1)
+
+
+def run_tables(spec, case, patterns):
+    import copy
+    tables = {t["name"]: t for t in spec["tables"]}
+    db = {t["name"]: [] for t in spec["tables"]}
+    for i, step in enumerate(case["steps"]):
+        trial = copy.deepcopy(db)
+        try:
+            if "insert" in step:
+                insert(tables, trial, step["insert"], step["row"], patterns)
+            else:
+                t = tables[step["delete"]]
+                gone = [r for r in trial[step["delete"]]
+                        if key(r, t["primaryKey"]) == key(step["key"], t["primaryKey"])]
+                if gone:
+                    delete_rows(tables, trial, step["delete"], gone, len(tables) + 1)
+        except Refused as e:
+            return {"refused": {"step": i, "reason": e.reason, "detail": e.detail}}
+        db = trial
+    return {"rows": {n: [{k: v for k, v in r.items() if v is not None} for r in rows]
+                     for n, rows in db.items()}}
+
+
 def report(label, got, want):
     ok = got == want
     print(f"{'ok  ' if ok else 'FAIL'} {label}")
@@ -340,6 +449,10 @@ def main():
     for c in wr["cases"]:
         want = {k: c[k] for k in ("output", "error") if k in c}
         failed |= report(f"wire: {c['id']}", wire(c["schema"], c["input"]), want)
+    tb = json.loads((CASES / "tables.json").read_text())
+    patterns = {c["name"]: c for c in pt["cases"]}
+    for c in tb["cases"]:
+        failed |= report(f"tables: {c['id']}", run_tables(tb, c, patterns), c["outcome"])
     sys.exit(1 if failed else 0)
 
 
