@@ -312,7 +312,11 @@ holds no database code.
   checks that every row's table checks agree with the object type's own
   `Ty.check`, so store rules and wire rules can't drift apart.
 
-Adapters for particular stores live in `tribrach-data`.
+Adapters for particular stores live in `tribrach-data`. Example:
+`examples/parking-postgres` stores the DTO example's parking sessions,
+proves the stored rows keep the business invariants
+(`Parking.Store.persist_preserves`), and exports model and constraint cases
+in the `tables.json` format for an adapter to replay.
 
 ## Logic layer
 

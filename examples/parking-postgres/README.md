@@ -1,0 +1,32 @@
+# Persisted parking sessions
+
+The DTO example (`../dto-parking`) proves that `meters.start` only starts a
+session payments authorized, for exactly the minutes asked. This example
+writes those sessions down and asks the same of the stored rows.
+
+- `ParkingStore/Model.lean`: the persisted state (authorizations and
+  sessions), `persist` (run `Meters.start`, then record the authorization
+  and the session, refusing ids already stored), and the invariants:
+  every stored session is **paid** (an authorization with its amount and
+  currency), **priced** (known zone, valid length, expiry and charge that
+  follow from them, CAD) and **unique** (session ids, authorization ids,
+  one session per authorization). `persist_preserves` proves they hold
+  after any request; `persist_rejected_keeps` and `persist_started_stored`
+  tie the answer to what is stored.
+- `ParkingStore/Tables.lean`: the two tables from wire types
+  (`Table.ofTy`), keys and a restricting foreign key, the mapping from the
+  model's state to rows, and which invariant each constraint holds. Two
+  can't be constraints, because they span rows or columns.
+- `lake exe export` writes `exported/parking.tables.json` in the format of
+  core's `tests/conformance/tables.json`: model cases (the rows `persist`
+  stores for some requests, checked against the reference store) and
+  constraint cases (rows a faulty writer might send).
+- `lake exe report` writes [REPORT.md](REPORT.md). Proofs are `proved`, the
+  checks on the exported cases are `checked`, and what a real database does
+  is `unknown` until a store adapter replays the cases. The PostgreSQL
+  adapter in tribrach-data does that, with a query for the two invariants
+  no constraint holds, and reports them as `tested`.
+
+Boundaries: Lean proves properties of this model, not of PostgreSQL. An
+authorization isn't a captured payment. Crashes between authorizing and
+storing are a later step (#32).
