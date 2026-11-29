@@ -481,6 +481,116 @@ def run_tables(spec, case, patterns):
                      for n, rows in db.items()}}
 
 
+# --- evidence.json: combining evidence and keying claims -------------------
+
+LEVELS = ["refuted", "unknown", "assumed", "observed", "tested", "checked", "proved"]
+
+
+def level_best(ls):
+    """Several pieces for one claim: a refutation wins, else the strongest."""
+    if not ls:
+        return "unknown"
+    if "refuted" in ls:
+        return "refuted"
+    return max(ls, key=LEVELS.index)
+
+
+def level_all(ls):
+    """A claim that needs every one: the weakest decides."""
+    return min(ls, key=LEVELS.index) if ls else "proved"
+
+
+def claim_key(section, claim):
+    return f"contract:{claim['contract']}" if "contract" in claim else f"{section}/{claim['subject']}"
+
+
+def evidence_expect(doc):
+    claims = [(s["name"], c) for s in doc["sections"] for c in s["claims"]]
+    keys = [claim_key(n, c) for n, c in claims]
+    dups = []
+    for k in keys:
+        if keys.count(k) > 1 and k not in dups:
+            dups.append(k)
+    return {"level": level_all([c["level"] for _, c in claims]), "keys": keys, "duplicates": dups}
+
+
+CHANGES = ["refuted", "weaker", "revised", "removed", "added", "stronger"]
+
+
+def classify(b, h):
+    rank = LEVELS.index
+    if h["level"] == "refuted" and b["level"] != "refuted":
+        out = ["refuted"]
+    elif rank(h["level"]) < rank(b["level"]):
+        out = ["weaker"]
+    elif rank(b["level"]) < rank(h["level"]):
+        out = ["stronger"]
+    else:
+        out = []
+    if b.get("revision") != h.get("revision") or b.get("stamp") != h.get("stamp"):
+        out.append("revised")
+    return out
+
+
+def keyed(doc):
+    return [(claim_key(s["name"], c), c) for s in doc["sections"] for c in s["claims"]]
+
+
+def brief(c):
+    return {"level": c["level"], "statement": c["statement"],
+            **{k: c[k] for k in ("revision", "stamp") if k in c}}
+
+
+def rule_matches(rule, contract):
+    pat = rule["match"]
+    if pat == "*":
+        return True
+    if contract is None:
+        return False
+    return contract.startswith(pat[:-1]) if pat.endswith("*") else contract == pat
+
+
+def owners_of(rules, contract):
+    """The last matching rule's owners (tribrach.owners.v1)."""
+    hits = [r for r in rules if rule_matches(r, contract)]
+    return hits[-1]["owners"] if hits else []
+
+
+NEEDS_OWNER = {"weaker", "refuted", "removed", "revised"}
+
+
+def evidence_diff(base, head, rules=None):
+    """tribrach.evidence-diff.v1, as Tribrach.Evidence.diffJson writes it."""
+    bs, hs = keyed(base), keyed(head)
+    find = lambda k, cs: next((c for kk, c in cs if kk == k), None)
+    entries = []
+    for k, b in bs:
+        h = find(k, hs)
+        if h is None:
+            entries.append({"key": k, "changes": ["removed"], "base": brief(b)})
+        elif classify(b, h):
+            entries.append({"key": k, "changes": classify(b, h), "base": brief(b), "head": brief(h)})
+    for k, h in hs:
+        if find(k, bs) is None:
+            entries.append({"key": k, "changes": ["added"], "head": brief(h)})
+    out = {"format": "tribrach.evidence-diff.v1",
+           "base": {"title": base["title"], "level": evidence_expect(base)["level"]},
+           "head": {"title": head["title"], "level": evidence_expect(head)["level"]},
+           "counts": {c: sum(c in e["changes"] for e in entries) for c in CHANGES},
+           "entries": entries}
+    if rules:
+        asked = set()
+        for e in entries:
+            claim = next(c for k, c in (keyed(head) + keyed(base)) if k == e["key"])
+            owners = owners_of(rules, claim.get("contract"))
+            if owners:
+                e["owners"] = owners
+            if NEEDS_OWNER & set(e["changes"]):
+                asked |= set(owners)
+        out["approvals"] = sorted(asked)
+    return out
+
+
 def report(label, got, want):
     ok = got == want
     print(f"{'ok  ' if ok else 'FAIL'} {label}")
@@ -518,6 +628,21 @@ def main():
     patterns = {c["name"]: c for c in pt["cases"]}
     for c in tb["cases"]:
         failed |= report(f"tables: {c['id']}", run_tables(tb, c, patterns), c["outcome"])
+    ev = json.loads((CASES / "evidence.json").read_text())
+    failed |= report("evidence: levels", ev["levels"], LEVELS)
+    for c in ev["combine"]:
+        got = {"pieces": c["pieces"], "best": level_best(c["pieces"]), "all": level_all(c["pieces"])}
+        failed |= report(f"evidence: combine {c['pieces']}", got, c)
+    for c in ev["reports"]:
+        failed |= report(f"evidence: {c['id']}", evidence_expect(c["report"]), c["expect"])
+        failed |= report(f"evidence: {c['id']} level field", c["report"]["level"], c["expect"]["level"])
+    for c in ev["diffs"]:
+        failed |= report(f"evidence: diff {c['id']}", evidence_diff(c["base"], c["head"]), c["expect"])
+    rules = ev["owners"]["file"]["rules"]
+    for c in ev["owners"]["lookups"]:
+        failed |= report(f"evidence: owners of {c['contract']}", owners_of(rules, c["contract"]), c["owners"])
+    od = ev["ownedDiff"]
+    failed |= report("evidence: diff with owners", evidence_diff(od["base"], od["head"], rules), od["expect"])
     sys.exit(1 if failed else 0)
 
 
