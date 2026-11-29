@@ -26,6 +26,8 @@ jobs:
         run: lake build
       - name: Wire conformance cases match the codecs
         run: lake env lean --run tools/WireCases.lean
+      - name: Table conformance cases match Tribrach.Table
+        run: lake env lean --run tools/TableCases.lean
       - name: Build examples
         run: |
           for d in examples/*/; do
