@@ -204,6 +204,27 @@ theorem rollback_safe (e : EnvV2) (r : StartRequestV2) (r1 : StartRequest)
       downgrade (startV2 e r) = start e.toEnv r1 :=
   (v2_serves_v1 e).rollback (req := requestVersion) h
 
+/-- A v1 answer as a v2 client reads it: the same answer. -/
+def upgradeResponse : StartResponse → StartResponseV2
+  | .started s a b c => .started s a b c
+  | .rejected why => .rejected why
+
+/-- A v2 answer as a v1 client reads it, when it can: `queued` has no v1
+form, so a v1 client refuses it rather than misread it. Unlike `downgrade`,
+which the v1 route uses to send something, this never invents an answer. -/
+def downgradeResponse? : StartResponseV2 → Option StartResponse
+  | .started s a b c => some (.started s a b c)
+  | .queued _ _ => none
+  | .rejected why => some (.rejected why)
+
+/-- The v1 to v2 response change, both ways. -/
+def responseVersion : Tribrach.Version StartResponse StartResponseV2 where
+  upgrade := upgradeResponse
+  downgrade? := downgradeResponse?
+  forward r := by cases r <;> rfl
+  backRead r r1 h := by
+    cases r <;> simp [downgradeResponse?] at h <;> subst h <;> rfl
+
 /-- The contract history record for v2, written from the version itself. -/
 def v2Revision : Tribrach.Revision :=
   Tribrach.Revision.ofVersion ⟨"meters.start"⟩ 2 (lean% Parking.Meters.requestVersion) requestVersion

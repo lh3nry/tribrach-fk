@@ -1,4 +1,5 @@
 import Tribrach.Schema
+import Tribrach.Version
 import Std.Data.DTreeMap.Internal.WF.Lemmas
 
 /-!
@@ -352,6 +353,65 @@ def exchangesFile (contract : String) (version : Nat) (cases : List Exchange) (p
       ("cases", Json.arr (cases.map Exchange.toJson).toArray)])
       ["format", "contract", "version", "cases", "id", "given", "request", "status", "calls",
        "response"] ++ "\n" }
+
+/-! ## Versions on the wire
+
+`tribrach.versions.v1` shows hosts what a `Tribrach.Version` means for one
+message on the wire, so they can check their old and new readers against it.
+Each case is a message as the new revision writes it (`new`) and the same
+value as the old revision writes it (`old`), or `old: null` when the old
+revision can't hold the value. A host checks, for every case:
+
+* a case with `old`: the new reader reads `old` and writes back `new` (an old
+  writer's message means what `upgrade` says), and the old reader reads `new`
+  and writes back `old` (an old reader of a new message gets what
+  `downgrade?` says, nothing lost);
+* a case with `old: null`: the new reader reads `new`, and the old reader
+  refuses it.
+
+One pair covers both directions because a new value has an old form exactly
+when it is the upgrade of that form (`Version.downgrade_some_iff`). Messages
+are compared with the JSON equality of `tests/conformance/replay.json`.
+-/
+
+/-- The wire cases of a version, from old and new sample values: each old
+sample with its upgrade, then each new sample not already covered, with its
+old form if it has one. -/
+def versionCases (v : Version Old New) (oldC : Codec Old) (newC : Codec New)
+    (olds : List Old) (news : List New) : List (Json × Option Json) := Id.run do
+  let mut out : Array (Json × Option Json) := #[]
+  let mut seen : Std.HashSet String := {}
+  let all := olds.map (fun o => (newC.enc (v.upgrade o), some (oldC.enc o))) ++
+    news.map (fun n => (newC.enc n, (v.downgrade? n).map oldC.enc))
+  for (n, o) in all do
+    let key := n.compress
+    unless seen.contains key do
+      seen := seen.insert key
+      out := out.push (n, o)
+  return out.toList
+
+/-- Whether Lean's own codecs agree with the version on these samples: the
+new reader reads each old message as its upgrade, and the old reader reads
+each new message as its `downgrade?`. Use it in a `#guard` next to the
+export, so a file is never written that Lean's codecs would fail. -/
+def versionAgrees [BEq Old] [BEq New] (v : Version Old New) (oldC : Codec Old)
+    (newC : Codec New) (olds : List Old) (news : List New) : Bool :=
+  olds.all (fun o => newC.dec (oldC.enc o) == some (v.upgrade o)) &&
+    news.all (fun n => oldC.dec (newC.enc n) == v.downgrade? n)
+
+/-- A `tribrach.versions.v1` file: the cases of one message of one contract,
+from revision `older` to `newer`. `lean` names the `Version`. -/
+def versionsFile (contract message : String) (older newer : Nat) (oldSchema newSchema : String)
+    (lean : String) (cases : List (Json × Option Json)) (path : String) : Export.File :=
+  { path, text := Schema.renderJson (Json.mkObj [
+      ("format", Json.str "tribrach.versions.v1"), ("contract", Json.str contract),
+      ("message", Json.str message), ("from", Lean.toJson older), ("to", Lean.toJson newer),
+      ("schemas", Json.mkObj [("old", Json.str oldSchema), ("new", Json.str newSchema)]),
+      ("lean", Json.str lean),
+      ("cases", Json.arr (cases.map fun (n, o) =>
+        Json.mkObj [("new", n), ("old", o.getD Json.null)]).toArray)])
+      ["format", "contract", "message", "from", "to", "schemas", "lean", "cases", "new",
+       "old"] ++ "\n" }
 
 section Checks
 #guard formatInstant 0 == "1970-01-01T00:00:00Z"

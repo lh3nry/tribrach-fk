@@ -26,6 +26,7 @@ writes `exported/` and fails if any proof breaks.
 | `Meters.v2_serves_v1` | A v2 server on the v1 route answers every v1 request exactly as a v1 server would (a `Tribrach.Serves`) |
 | `Meters.v1_never_queued` | v1 requests never get v2's new `queued` answer |
 | `Meters.rollback_safe` | A v1 server reads a v2 request only when nothing is lost, and then answers as v2 would. It follows from the two above by `Serves.rollback` |
+| `Meters.responseVersion` | The v1 to v2 response change is a `Tribrach.Version` too: v1 answers read the same in v2, and a v1 client refuses `queued` rather than misread it |
 | `Codecs.v1_reads_or_refuses` | On the wire, a v1 server reads a v2 client's request exactly as `downgradeRequest?` says: without EV charging it reads the same request, nothing lost; with `evCharging` it refuses the whole message, because the v1 object doesn't name that field (a `Tribrach.ReadsOrRefuses`, using the general `Obj.codec_refuses_unknown`) |
 | `Codecs.v1_server_answers_v2_client` | Whatever a v1 server reads from a v2 client, it answers as the v2 server would. It follows from the two above by `ReadsOrRefuses.answers` |
 
@@ -79,6 +80,21 @@ the following, for host handlers to replay:
 - the request;
 - the calls to other services, with their answers;
 - the status and the response.
+
+## Versions
+
+`exported/versions/*.json` (`tribrach.versions.v1`, see
+`schema/versions.schema.json`) say what `Meters.requestVersion` and
+`Meters.responseVersion` mean on the wire. Each case is a message as v2
+writes it, with the same value as v1 writes it, or `null` when v1 can't hold
+it. A host checks both of its readers on every case:
+
+- the v2 reader reads the v1 message and writes back the v2 one, and the v1
+  reader reads the v2 message and writes back the v1 one;
+- when there is no v1 form, the v1 reader refuses the v2 message.
+
+The build checks Lean's own codecs against every sample before writing the
+files (`versionAgrees`).
 
 ## Wire choices
 

@@ -1,6 +1,6 @@
 """Validate format goldens: everything in tests/<kind>/valid must pass and
 everything in tests/<kind>/invalid must fail, for captures, feedback reports,
-triage results, manifests, vectors and exchanges. Also checks the committed outputs of
+triage results, manifests, vectors, exchanges and version cases. Also checks the committed outputs of
 the feedback-sources and export-formats examples against their schemas."""
 
 import json
@@ -29,6 +29,7 @@ SCHEMAS = {
         "graph.schema.json",
         "refresh.schema.json",
         "exchanges.schema.json",
+        "versions.schema.json",
     )
 }
 REGISTRY = Registry().with_resources(
@@ -50,6 +51,7 @@ VECTORS = validator("vectors.schema.json")
 GRAPH = validator("graph.schema.json")
 REFRESH = validator("refresh.schema.json")
 EXCHANGES = validator("exchanges.schema.json")
+VERSIONS = validator("versions.schema.json")
 
 
 def problems(capture):
@@ -118,6 +120,18 @@ def exchanges_problems(doc):
     return errs
 
 
+def versions_problems(doc):
+    errs = [e.message for e in VERSIONS.iter_errors(doc)]
+    if errs:
+        return errs
+    if doc["to"] <= doc["from"]:
+        errs.append("to must be a later revision than from")
+    news = [json.dumps(c["new"], sort_keys=True) for c in doc["cases"]]
+    if len(set(news)) != len(news):
+        errs.append("a new message appears twice")
+    return errs
+
+
 def schema_only(v):
     return lambda doc: [e.message for e in v.iter_errors(doc)]
 
@@ -162,6 +176,8 @@ def check_exports():
         ("export-formats/exported/tribrach.graph.json", graph_problems, json.loads((out / "tribrach.graph.json").read_text())),
         *[(f"dto-parking/exported/exchanges/{p.name}", exchanges_problems, json.loads(p.read_text()))
           for p in sorted((ROOT / "examples" / "dto-parking" / "exported" / "exchanges").glob("*.json"))],
+        *[(f"dto-parking/exported/versions/{p.name}", versions_problems, json.loads(p.read_text()))
+          for p in sorted((ROOT / "examples" / "dto-parking" / "exported" / "versions").glob("*.json"))],
         ("conformance/replay.json vectors", vectors_problems, json.loads((ROOT / "tests" / "conformance" / "replay.json").read_text())["vectors"]),
     ]
     for name, check, doc in docs:
@@ -180,6 +196,7 @@ def main():
     failed |= check_goldens("graphs", graph_problems)
     failed |= check_goldens("refresh", schema_only(REFRESH))
     failed |= check_goldens("exchanges", exchanges_problems)
+    failed |= check_goldens("versions", versions_problems)
     failed |= check_outputs()
     failed |= check_exports()
     sys.exit(1 if failed else 0)

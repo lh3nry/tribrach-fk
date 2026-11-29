@@ -4,7 +4,8 @@
 #  1. the committed exported/ is what the build writes (compared as JSON);
 #  2. round trips, version reads and decoder = shape in Lean (Check.lean);
 #  3. a JSON Schema validator agrees with Lean on every mutated message;
-#  4. the exported verdicts match the validator, and the exchanges fit their schemas;
+#  4. the exported verdicts match the validator, and the exchanges and version
+#     cases fit their schemas;
 #  5. the planted break: lowering payments' limit below the dearest session
 #     makes meters' proofs fail, naming the theorem.
 set -e
@@ -103,6 +104,23 @@ for p in sorted(pathlib.Path("exported/exchanges").glob("*.json")):
                 bad += 1; print(f"FAIL {p.name} {c['id']}: call to {call['contract']} doesn't fit")
     if bad == before:
         print(f"ok   {p} fits the schemas")
+
+# Versions: each new message fits the new schema; its old form fits the old
+# schema, and a message with no old form is one the old schema refuses.
+for p in sorted(pathlib.Path("exported/versions").glob("*.json")):
+    doc = json.loads(p.read_text())
+    old = schemas[doc["schemas"]["old"].rsplit("/", 1)[1][:-5]]
+    new = schemas[doc["schemas"]["new"].rsplit("/", 1)[1][:-5]]
+    before = bad
+    for i, c in enumerate(doc["cases"]):
+        if not new.is_valid(c["new"]):
+            bad += 1; print(f"FAIL {p.name} case {i}: new message doesn't fit the new schema")
+        if c["old"] is None and old.is_valid(c["new"]):
+            bad += 1; print(f"FAIL {p.name} case {i}: no old form, but the old schema accepts it")
+        if c["old"] is not None and not old.is_valid(c["old"]):
+            bad += 1; print(f"FAIL {p.name} case {i}: old message doesn't fit the old schema")
+    if bad == before:
+        print(f"ok   {p}: {len(doc['cases'])} cases fit the schemas")
 sys.exit(1 if bad else 0)
 PY
 

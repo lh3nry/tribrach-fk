@@ -15,7 +15,10 @@ Two services and a client, all talking JSON over HTTP:
 * `schemas/*.json`: one JSON Schema per message, for other tools and for
   generating Go and Swift DTOs;
 * `exchanges/*.json`: requests, the calls they cause and the responses, made
-  by running the Lean model, for hosts to replay against their handlers.
+  by running the Lean model, for hosts to replay against their handlers;
+* `verdicts/*.json`: mutated messages and whether each is valid;
+* `versions/*.json`: what v1 to v2 means on the wire for each message
+  (`tribrach.versions.v1`), for hosts to check their v1 and v2 readers.
 
 The proofs are in `Parking.Meters` and `Parking.Payments`; `Check.lean` and
 `check.sh` test what isn't proved yet (see the README).
@@ -147,7 +150,29 @@ def verdictFiles : List Export.File := [
   verdictsFile "meters.start.v2.response"
     (verdicts StartResponseV2.codec (every 199 responsesV2))]
 
-def files : Export.Files := ⟨schemaFiles ++ verdictFiles ++ [
+/-! ## Versions: what v1 to v2 means on the wire
+
+For hosts to check their v1 and v2 readers against `Meters.requestVersion`
+and `Meters.responseVersion`. The samples are every v1 and v2 request, and a
+v1 and v2 answer to each. -/
+
+#guard versionAgrees requestVersion StartRequest.codec StartRequestV2.codec requestsV1 requestsV2
+#guard versionAgrees responseVersion StartResponse.codec StartResponseV2.codec
+  (every 5 responsesV1) (every 11 responsesV2)
+
+def versionFiles : List Export.File := [
+  versionsFile "meters.start" "request" 1 2 (schemaBase ++ "meters.start.v1.request.json")
+    (schemaBase ++ "meters.start.v2.request.json") "Parking.Meters.requestVersion"
+    (versionCases requestVersion StartRequest.codec StartRequestV2.codec
+      (every 5 requestsV1) (every 7 requestsV2))
+    "exported/versions/meters.start.request.json",
+  versionsFile "meters.start" "response" 1 2 (schemaBase ++ "meters.start.v1.response.json")
+    (schemaBase ++ "meters.start.v2.response.json") "Parking.Meters.responseVersion"
+    (versionCases responseVersion StartResponse.codec StartResponseV2.codec
+      (every 23 responsesV1) (every 41 responsesV2))
+    "exported/versions/meters.start.response.json"]
+
+def files : Export.Files := ⟨schemaFiles ++ verdictFiles ++ versionFiles ++ [
   exchangesFile "payments.authorize" 1 authorizeCases "exported/exchanges/payments.authorize.json",
   exchangesFile "meters.start" 1 startV1Cases "exported/exchanges/meters.start.v1.json",
   exchangesFile "meters.start" 2 startV2Cases "exported/exchanges/meters.start.v2.json"]⟩

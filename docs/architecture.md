@@ -183,6 +183,14 @@ formats the same way by passing `tests/conformance` (see its README);
   requests a service handled, what it was given besides the request (clock,
   ids, stubbed answers), the calls it made with their answers, and the
   status and response. Hosts replay them against their handlers.
+- **Version cases** (`tribrach.versions.v1`, `schema/versions.schema.json`):
+  what a `Tribrach.Version` means for one message on the wire. Each case is
+  a message as the new revision writes it and the same value as the old
+  revision writes it, or `null` when the old revision can't hold it. Hosts
+  check that the new reader turns the old message into the new one, that
+  the old reader turns the new one into the old one, and that the old
+  reader refuses a message with no old form. Written by
+  `Wire.versionsFile` from `Wire.versionCases`.
 - **Claims** (planned next): which properties are proved, which are tested,
   and by what.
 
