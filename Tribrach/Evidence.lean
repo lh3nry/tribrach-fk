@@ -299,6 +299,174 @@ def coreRevision : IO (Option String) := do
       if let .ok rev := p.getObjValAs? String "rev" then return some rev
   return none
 
+/-! ## Reading reports back -/
+
+def Level.ofName? (s : String) : Option Level := Level.all_levels.find? (·.name == s)
+
+def Claim.fromJson? (j : Json) : Except String Claim := do
+  let str (k : String) : Except String String := j.getObjValAs? String k
+  let opt (k : String) : Option String := (j.getObjValAs? String k).toOption
+  let levelName ← str "level"
+  let some level := Level.ofName? levelName | throw s!"unknown level {levelName}"
+  let trace := match j.getObjValAs? (Array String) "trace" with
+    | .ok t => t.toList
+    | .error _ => []
+  return { subject := ← str "subject", statement := ← str "statement", level, source := ← str "source"
+           scope := opt "scope", trace, contract := opt "contract"
+           revision := (j.getObjValAs? Nat "revision").toOption, stamp := opt "stamp" }
+
+/-- Read a `tribrach.evidence.v1` document. Provenance isn't read back:
+a diff compares claims. -/
+def Report.fromJson? (j : Json) : Except String Report := do
+  let fmt ← j.getObjValAs? String "format"
+  if fmt != "tribrach.evidence.v1" then throw s!"format {fmt}, want tribrach.evidence.v1"
+  let secs ← j.getObjValAs? (Array Json) "sections"
+  let sections ← secs.toList.mapM fun s => do
+    let claims ← s.getObjValAs? (Array Json) "claims"
+    return { name := ← s.getObjValAs? String "name", claims := ← claims.toList.mapM Claim.fromJson? : Section }
+  return { title := ← j.getObjValAs? String "title", sections }
+
+/-! ## Comparing two reports
+
+A pull request's report (the head) is compared with its base branch's.
+Claims are matched by `Claim.key`. -/
+
+inductive Change where
+  /-- Weaker than in the base (by `Level.rank`), but not refuted. -/
+  | weaker
+  /-- Refuted now, and not in the base. -/
+  | refuted
+  | stronger
+  /-- The contract's revision or stamp changed. -/
+  | revised
+  | added
+  | removed
+  deriving DecidableEq, Repr
+
+def Change.name : Change → String
+  | .weaker => "weaker" | .refuted => "refuted" | .stronger => "stronger"
+  | .revised => "revised" | .added => "added" | .removed => "removed"
+
+def Change.all : List Change := [.refuted, .weaker, .revised, .removed, .added, .stronger]
+
+def Change.ofName? (s : String) : Option Change := Change.all.find? (·.name == s)
+
+structure Entry where
+  key : String
+  base : Option Claim
+  head : Option Claim
+  changes : List Change
+
+/-- How one claim changed, if at all. -/
+def classify (b h : Claim) : List Change :=
+  (if h.level == .refuted && b.level != .refuted then [.refuted]
+   else if h.level.rank < b.level.rank then [.weaker]
+   else if b.level.rank < h.level.rank then [.stronger] else []) ++
+  (if b.revision != h.revision || b.stamp != h.stamp then [.revised] else [])
+
+def lookup (k : String) (cs : List (String × Claim)) : Option Claim := (cs.find? (·.1 == k)).map (·.2)
+
+/-- One entry per changed claim: base order first (changed and removed
+claims), then claims new in the head. Unchanged claims are left out. -/
+def diff (base head : Report) : List Entry :=
+  let bs := base.keyed
+  let hs := head.keyed
+  (bs.filterMap fun (k, b) => match lookup k hs with
+    | some h => if (classify b h).isEmpty then none else some ⟨k, some b, some h, classify b h⟩
+    | none => some ⟨k, some b, none, [.removed]⟩) ++
+  (hs.filterMap fun (k, h) => if (lookup k bs).isNone then some ⟨k, none, some h, [.added]⟩ else none)
+
+theorem classify_weaker (b h : Claim) (hw : h.level.rank < b.level.rank) :
+    .weaker ∈ classify b h ∨ .refuted ∈ classify b h := by
+  unfold classify
+  by_cases hr : (h.level == .refuted && b.level != .refuted) = true
+  · right; simp [hr]
+  · by_cases hlt : h.level.rank < b.level.rank
+    · left; simp [hr, hlt]
+    · exact absurd hw hlt
+
+/-- **No weakened claim goes unreported.** If a claim in the base is
+weaker in the head, the diff has an entry for its key saying it is weaker
+or refuted. -/
+theorem diff_reports_weaker (base head : Report) (k : String) (b h : Claim)
+    (hb : (k, b) ∈ base.keyed) (hh : lookup k head.keyed = some h)
+    (hw : h.level.rank < b.level.rank) :
+    ∃ e ∈ diff base head, e.key = k ∧ (.weaker ∈ e.changes ∨ .refuted ∈ e.changes) := by
+  have hne : (classify b h).isEmpty = false := by
+    rcases classify_weaker b h hw with m | m <;>
+      (cases hc : classify b h with
+       | nil => simp [hc] at m
+       | cons _ _ => rfl)
+  refine ⟨⟨k, some b, some h, classify b h⟩, ?_, rfl, classify_weaker b h hw⟩
+  unfold diff
+  apply List.mem_append_left
+  rw [List.mem_filterMap]
+  exact ⟨(k, b), hb, by simp [hh, hne]⟩
+
+/-- The keys whose entries have any of these changes. -/
+def failing (entries : List Entry) (on : List Change) : List String :=
+  (entries.filter (fun e => e.changes.any on.contains)).map (·.key)
+
+def Claim.brief (c : Claim) : Json :=
+  Json.mkObj ([("level", Json.str c.level.name), ("statement", Json.str c.statement)] ++
+    (c.revision.map (fun n => [("revision", (n : Json))])).getD [] ++
+    (c.stamp.map (fun s => [("stamp", Json.str s)])).getD [])
+
+def Entry.toJson (e : Entry) : Json :=
+  Json.mkObj ([("key", Json.str e.key), ("changes", Json.arr (e.changes.map (Json.str ·.name)).toArray)] ++
+    (e.base.map (fun c => [("base", c.brief)])).getD [] ++
+    (e.head.map (fun c => [("head", c.brief)])).getD [])
+
+def diffJson (base head : Report) : Json :=
+  let es := diff base head
+  let count (c : Change) := (es.filter (·.changes.contains c)).length
+  Json.mkObj [("format", Json.str "tribrach.evidence-diff.v1"),
+    ("base", Json.mkObj [("title", Json.str base.title), ("level", Json.str base.level.name)]),
+    ("head", Json.mkObj [("title", Json.str head.title), ("level", Json.str head.level.name)]),
+    ("counts", Json.mkObj (Change.all.map fun c => (c.name, (count c : Json)))),
+    ("entries", Json.arr (es.map Entry.toJson).toArray)]
+
+def renderDiff (base head : Report) : String :=
+  let es := diff base head
+  let cell (s : String) := s.replace "|" "\\|"
+  let lvl (c : Option Claim) := (c.map (fun c => s!"{c.level.name}{(c.revision.map (s!" (rev {·})")).getD ""}")).getD "—"
+  let lines := [s!"# Evidence changes: {head.title}", "",
+    s!"Overall: **{base.level.name}** → **{head.level.name}**.", ""] ++
+    (if es.isEmpty then ["No claim changed.", ""] else
+      ["| Change | Claim | Base | Head |", "| --- | --- | --- | --- |"] ++
+      es.map (fun e =>
+        let st := ((e.head <|> e.base).map (·.statement)).getD e.key
+        s!"| {", ".intercalate (e.changes.map (·.name))} | {cell st} | {lvl e.base} | {lvl e.head} |") ++ [""])
+  "\n".intercalate lines
+
+def readReport (path : String) : IO Report := do
+  let j ← IO.ofExcept (Json.parse (← IO.FS.readFile path))
+  match Report.fromJson? j with
+  | .ok r => pure r
+  | .error e => throw (IO.userError s!"TR0602 {path} isn't a tribrach.evidence.v1 report: {e}; Lean: Tribrach.Evidence.Report.fromJson?; fix: write it with `lake exe report --json`")
+
+/-- `diff BASE.json HEAD.json [--json] [--fail-on weaker,refuted,…]`: what
+changed between two reports. Exits 1 when an entry has a change named in
+`--fail-on`, so CI decides what blocks. -/
+def diffMain (args : List String) : IO UInt32 := do
+  let rec parse : List String → List String × Bool × List String
+    | "--json" :: rest => let (p, _, f) := parse rest; (p, true, f)
+    | "--fail-on" :: cs :: rest => let (p, j, f) := parse rest; (p, j, cs.splitOn "," ++ f)
+    | a :: rest => let (p, j, f) := parse rest; (a :: p, j, f)
+    | [] => ([], false, [])
+  let (paths, json, failOn) := parse args
+  let some on := failOn.mapM Change.ofName?
+    | IO.eprintln s!"TR0603 --fail-on takes {", ".intercalate (Change.all.map (·.name))}"; return 2
+  let [b, h] := paths
+    | IO.eprintln "usage: report diff BASE.json HEAD.json [--json] [--fail-on weaker,refuted]"; return 2
+  let base ← readReport b
+  let head ← readReport h
+  if json then IO.println (diffJson base head).pretty else IO.print (renderDiff base head)
+  let bad := failing (diff base head) on
+  if bad.isEmpty then return 0
+  IO.eprintln s!"{bad.length} claim(s) changed in a way --fail-on names: {", ".intercalate bad}"
+  return 1
+
 /-- `report [--write PATH | --check PATH | --json] [--commit SHA] [--tool NAME=VERSION]…`.
 The Markdown suits a pull request's job summary or a single comment.
 
@@ -321,6 +489,7 @@ def Report.main (r : Report) (args : List String) : IO UInt32 := do
       | _ => (c, t, nv :: m)
     | a :: rest => let (c, t, m) := flags rest; (c, t, a :: m)
     | [] => (none, [], [])
+  if let "diff" :: rest := args then return ← diffMain rest
   let (commit, tools, mode) := flags args
   let dups := r.duplicateKeys
   if !dups.isEmpty then

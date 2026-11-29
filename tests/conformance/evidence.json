@@ -173,6 +173,449 @@
  "levels":
  ["refuted", "unknown", "assumed", "observed", "tested", "checked", "proved"],
  "format": "tribrach.conformance.evidence.v1",
+ "diffs":
+ [{"id": "same",
+   "head":
+   {"title": "Change",
+    "sections":
+    [{"name": "Rules",
+      "claims":
+      [{"subject": "Seats",
+        "statement": "At most two seats are taken.",
+        "source": "rule cards",
+        "scope": "12 situations, up to 3 actions",
+        "level": "checked"},
+       {"subject": "Tickets",
+        "statement": "Every ticket has a seat.",
+        "source": "vectors (40 cases)",
+        "level": "tested"}]}],
+    "level": "tested",
+    "format": "tribrach.evidence.v1"},
+   "expect":
+   {"head": {"title": "Change", "level": "tested"},
+    "format": "tribrach.evidence-diff.v1",
+    "entries": [],
+    "counts":
+    {"weaker": 0,
+     "stronger": 0,
+     "revised": 0,
+     "removed": 0,
+     "refuted": 0,
+     "added": 0},
+    "base": {"title": "Change", "level": "tested"}},
+   "base":
+   {"title": "Change",
+    "sections":
+    [{"name": "Rules",
+      "claims":
+      [{"subject": "Seats",
+        "statement": "At most two seats are taken.",
+        "source": "rule cards",
+        "scope": "12 situations, up to 3 actions",
+        "level": "checked"},
+       {"subject": "Tickets",
+        "statement": "Every ticket has a seat.",
+        "source": "vectors (40 cases)",
+        "level": "tested"}]}],
+    "level": "tested",
+    "format": "tribrach.evidence.v1"},
+   "about": "the same report: nothing changed"},
+  {"id": "weaker",
+   "head":
+   {"title": "Change",
+    "sections":
+    [{"name": "Rules",
+      "claims":
+      [{"subject": "Seats",
+        "statement": "At most two seats are taken.",
+        "source": "rule cards",
+        "scope": "12 situations, up to 3 actions",
+        "level": "tested"},
+       {"subject": "Tickets",
+        "statement": "Every ticket has a seat.",
+        "source": "vectors (40 cases)",
+        "level": "tested"}]}],
+    "level": "tested",
+    "format": "tribrach.evidence.v1"},
+   "expect":
+   {"head": {"title": "Change", "level": "tested"},
+    "format": "tribrach.evidence-diff.v1",
+    "entries":
+    [{"key": "Rules/Seats",
+      "head": {"statement": "At most two seats are taken.", "level": "tested"},
+      "changes": ["weaker"],
+      "base":
+      {"statement": "At most two seats are taken.", "level": "checked"}}],
+    "counts":
+    {"weaker": 1,
+     "stronger": 0,
+     "revised": 0,
+     "removed": 0,
+     "refuted": 0,
+     "added": 0},
+    "base": {"title": "Change", "level": "tested"}},
+   "base":
+   {"title": "Change",
+    "sections":
+    [{"name": "Rules",
+      "claims":
+      [{"subject": "Seats",
+        "statement": "At most two seats are taken.",
+        "source": "rule cards",
+        "scope": "12 situations, up to 3 actions",
+        "level": "checked"},
+       {"subject": "Tickets",
+        "statement": "Every ticket has a seat.",
+        "source": "vectors (40 cases)",
+        "level": "tested"}]}],
+    "level": "tested",
+    "format": "tribrach.evidence.v1"},
+   "about": "a checked claim now only tested is weaker"},
+  {"id": "refuted",
+   "head":
+   {"title": "Change",
+    "sections":
+    [{"name": "Rules",
+      "claims":
+      [{"subject": "Seats",
+        "statement": "At most two seats are taken.",
+        "source": "rule cards",
+        "scope": "12 situations, up to 3 actions",
+        "level": "checked"},
+       {"subject": "Gate",
+        "statement": "The gate opens only after payment.",
+        "source": "theorem `Gate.pays`",
+        "level": "refuted"}]}],
+    "level": "refuted",
+    "format": "tribrach.evidence.v1"},
+   "expect":
+   {"head": {"title": "Change", "level": "refuted"},
+    "format": "tribrach.evidence-diff.v1",
+    "entries":
+    [{"key": "Rules/Gate",
+      "head":
+      {"statement": "The gate opens only after payment.", "level": "refuted"},
+      "changes": ["refuted"],
+      "base":
+      {"statement": "The gate opens only after payment.", "level": "proved"}}],
+    "counts":
+    {"weaker": 0,
+     "stronger": 0,
+     "revised": 0,
+     "removed": 0,
+     "refuted": 1,
+     "added": 0},
+    "base": {"title": "Change", "level": "checked"}},
+   "base":
+   {"title": "Change",
+    "sections":
+    [{"name": "Rules",
+      "claims":
+      [{"subject": "Seats",
+        "statement": "At most two seats are taken.",
+        "source": "rule cards",
+        "scope": "12 situations, up to 3 actions",
+        "level": "checked"},
+       {"subject": "Gate",
+        "statement": "The gate opens only after payment.",
+        "source": "theorem `Gate.pays`",
+        "level": "proved"}]}],
+    "level": "checked",
+    "format": "tribrach.evidence.v1"},
+   "about": "a claim refuted now is refuted, not just weaker"},
+  {"id": "still-refuted",
+   "head":
+   {"title": "Change",
+    "sections":
+    [{"name": "Rules",
+      "claims":
+      [{"trace":
+        ["start from 1 seat taken", "book (1): read 1", "book (2): read 1"],
+        "subject": "Read, then write",
+        "statement": "Read, then write: no race between concurrent operations",
+        "source": "interleaving search",
+        "level": "refuted"}]}],
+    "level": "refuted",
+    "format": "tribrach.evidence.v1"},
+   "expect":
+   {"head": {"title": "Change", "level": "refuted"},
+    "format": "tribrach.evidence-diff.v1",
+    "entries": [],
+    "counts":
+    {"weaker": 0,
+     "stronger": 0,
+     "revised": 0,
+     "removed": 0,
+     "refuted": 0,
+     "added": 0},
+    "base": {"title": "Change", "level": "refuted"}},
+   "base":
+   {"title": "Change",
+    "sections":
+    [{"name": "Rules",
+      "claims":
+      [{"trace":
+        ["start from 1 seat taken", "book (1): read 1", "book (2): read 1"],
+        "subject": "Read, then write",
+        "statement": "Read, then write: no race between concurrent operations",
+        "source": "interleaving search",
+        "level": "refuted"}]}],
+    "level": "refuted",
+    "format": "tribrach.evidence.v1"},
+   "about": "a claim refuted in both didn't change"},
+  {"id": "stronger",
+   "head":
+   {"title": "Change",
+    "sections":
+    [{"name": "Rules",
+      "claims":
+      [{"subject": "Tickets",
+        "statement": "Every ticket has a seat.",
+        "source": "vectors (40 cases)",
+        "level": "proved"}]}],
+    "level": "proved",
+    "format": "tribrach.evidence.v1"},
+   "expect":
+   {"head": {"title": "Change", "level": "proved"},
+    "format": "tribrach.evidence-diff.v1",
+    "entries":
+    [{"key": "Rules/Tickets",
+      "head": {"statement": "Every ticket has a seat.", "level": "proved"},
+      "changes": ["stronger"],
+      "base": {"statement": "Every ticket has a seat.", "level": "tested"}}],
+    "counts":
+    {"weaker": 0,
+     "stronger": 1,
+     "revised": 0,
+     "removed": 0,
+     "refuted": 0,
+     "added": 0},
+    "base": {"title": "Change", "level": "tested"}},
+   "base":
+   {"title": "Change",
+    "sections":
+    [{"name": "Rules",
+      "claims":
+      [{"subject": "Tickets",
+        "statement": "Every ticket has a seat.",
+        "source": "vectors (40 cases)",
+        "level": "tested"}]}],
+    "level": "tested",
+    "format": "tribrach.evidence.v1"},
+   "about": "a tested claim now proved is stronger"},
+  {"id": "added-removed",
+   "head":
+   {"title": "Change",
+    "sections":
+    [{"name": "Rules",
+      "claims":
+      [{"subject": "Tickets",
+        "statement": "Every ticket has a seat.",
+        "source": "vectors (40 cases)",
+        "level": "tested"},
+       {"subject": "Gate",
+        "statement": "The gate opens only after payment.",
+        "source": "theorem `Gate.pays`",
+        "level": "proved"}]}],
+    "level": "tested",
+    "format": "tribrach.evidence.v1"},
+   "expect":
+   {"head": {"title": "Change", "level": "tested"},
+    "format": "tribrach.evidence-diff.v1",
+    "entries":
+    [{"key": "Rules/Seats",
+      "changes": ["removed"],
+      "base":
+      {"statement": "At most two seats are taken.", "level": "checked"}},
+     {"key": "Rules/Gate",
+      "head":
+      {"statement": "The gate opens only after payment.", "level": "proved"},
+      "changes": ["added"]}],
+    "counts":
+    {"weaker": 0,
+     "stronger": 0,
+     "revised": 0,
+     "removed": 1,
+     "refuted": 0,
+     "added": 1},
+    "base": {"title": "Change", "level": "tested"}},
+   "base":
+   {"title": "Change",
+    "sections":
+    [{"name": "Rules",
+      "claims":
+      [{"subject": "Seats",
+        "statement": "At most two seats are taken.",
+        "source": "rule cards",
+        "scope": "12 situations, up to 3 actions",
+        "level": "checked"},
+       {"subject": "Tickets",
+        "statement": "Every ticket has a seat.",
+        "source": "vectors (40 cases)",
+        "level": "tested"}]}],
+    "level": "tested",
+    "format": "tribrach.evidence.v1"},
+   "about": "claims only in the base are removed, only in the head added"},
+  {"id": "revised",
+   "head":
+   {"title": "Change",
+    "sections":
+    [{"name": "Rules",
+      "claims":
+      [{"subject": "meters.start",
+        "statement":
+        "revision 3 of meters.start keeps compatibility with revision 2",
+        "stamp": "fedcba9876543210",
+        "source": "theorem `v2_serves_v1`",
+        "revision": 3,
+        "level": "proved",
+        "contract": "meters.start"}]}],
+    "level": "proved",
+    "format": "tribrach.evidence.v1"},
+   "expect":
+   {"head": {"title": "Change", "level": "proved"},
+    "format": "tribrach.evidence-diff.v1",
+    "entries":
+    [{"key": "contract:meters.start",
+      "head":
+      {"statement":
+       "revision 3 of meters.start keeps compatibility with revision 2",
+       "stamp": "fedcba9876543210",
+       "revision": 3,
+       "level": "proved"},
+      "changes": ["revised"],
+      "base":
+      {"statement":
+       "revision 2 of meters.start keeps compatibility with revision 1",
+       "stamp": "0123456789abcdef",
+       "revision": 2,
+       "level": "proved"}}],
+    "counts":
+    {"weaker": 0,
+     "stronger": 0,
+     "revised": 1,
+     "removed": 0,
+     "refuted": 0,
+     "added": 0},
+    "base": {"title": "Change", "level": "proved"}},
+   "base":
+   {"title": "Change",
+    "sections":
+    [{"name": "Rules",
+      "claims":
+      [{"subject": "meters.start",
+        "statement":
+        "revision 2 of meters.start keeps compatibility with revision 1",
+        "stamp": "0123456789abcdef",
+        "source": "theorem `v2_serves_v1`",
+        "revision": 2,
+        "level": "proved",
+        "contract": "meters.start"}]}],
+    "level": "proved",
+    "format": "tribrach.evidence.v1"},
+   "about": "a new contract revision is revised, even at the same level"},
+  {"id": "revised-weaker",
+   "head":
+   {"title": "Change",
+    "sections":
+    [{"name": "Rules",
+      "claims":
+      [{"subject": "meters.start",
+        "statement":
+        "revision 3 of meters.start keeps compatibility with revision 2",
+        "stamp": "fedcba9876543210",
+        "source": "exchanges",
+        "revision": 3,
+        "level": "tested",
+        "contract": "meters.start"}]}],
+    "level": "tested",
+    "format": "tribrach.evidence.v1"},
+   "expect":
+   {"head": {"title": "Change", "level": "tested"},
+    "format": "tribrach.evidence-diff.v1",
+    "entries":
+    [{"key": "contract:meters.start",
+      "head":
+      {"statement":
+       "revision 3 of meters.start keeps compatibility with revision 2",
+       "stamp": "fedcba9876543210",
+       "revision": 3,
+       "level": "tested"},
+      "changes": ["weaker", "revised"],
+      "base":
+      {"statement":
+       "revision 2 of meters.start keeps compatibility with revision 1",
+       "stamp": "0123456789abcdef",
+       "revision": 2,
+       "level": "proved"}}],
+    "counts":
+    {"weaker": 1,
+     "stronger": 0,
+     "revised": 1,
+     "removed": 0,
+     "refuted": 0,
+     "added": 0},
+    "base": {"title": "Change", "level": "proved"}},
+   "base":
+   {"title": "Change",
+    "sections":
+    [{"name": "Rules",
+      "claims":
+      [{"subject": "meters.start",
+        "statement":
+        "revision 2 of meters.start keeps compatibility with revision 1",
+        "stamp": "0123456789abcdef",
+        "source": "theorem `v2_serves_v1`",
+        "revision": 2,
+        "level": "proved",
+        "contract": "meters.start"}]}],
+    "level": "proved",
+    "format": "tribrach.evidence.v1"},
+   "about": "a revision that loses its proof is revised and weaker"},
+  {"id": "moved",
+   "head":
+   {"title": "Change",
+    "sections":
+    [{"name": "Contracts",
+      "claims":
+      [{"subject": "meters.start",
+        "statement":
+        "revision 2 of meters.start keeps compatibility with revision 1",
+        "stamp": "0123456789abcdef",
+        "source": "theorem `v2_serves_v1`",
+        "revision": 2,
+        "level": "proved",
+        "contract": "meters.start"}]}],
+    "level": "proved",
+    "format": "tribrach.evidence.v1"},
+   "expect":
+   {"head": {"title": "Change", "level": "proved"},
+    "format": "tribrach.evidence-diff.v1",
+    "entries": [],
+    "counts":
+    {"weaker": 0,
+     "stronger": 0,
+     "revised": 0,
+     "removed": 0,
+     "refuted": 0,
+     "added": 0},
+    "base": {"title": "Change", "level": "proved"}},
+   "base":
+   {"title": "Change",
+    "sections":
+    [{"name": "Compatibility",
+      "claims":
+      [{"subject": "meters.start",
+        "statement":
+        "revision 2 of meters.start keeps compatibility with revision 1",
+        "stamp": "0123456789abcdef",
+        "source": "theorem `v2_serves_v1`",
+        "revision": 2,
+        "level": "proved",
+        "contract": "meters.start"}]}],
+    "level": "proved",
+    "format": "tribrach.evidence.v1"},
+   "about": "a contract claim moved to another section is the same claim"}],
  "combine":
  [{"pieces": [], "best": "unknown", "all": "proved"},
   {"pieces": ["refuted"], "best": "refuted", "all": "refuted"},
@@ -241,4 +684,4 @@
    "best": "proved",
    "all": "tested"}],
  "about":
- "How evidence combines and how claims are keyed. combine: Level.best (a refutation wins, else the strongest piece; unknown with none) and Level.all (the weakest; proved with none). reports: tribrach.evidence.v1 documents with the overall level (Level.all of the claims), each claim's key in order (contract:<id>, else <section>/<subject>) and the keys used more than once. Written by tools/EvidenceCases.lean."}
+ "How evidence combines and how claims are keyed, and how two reports compare. combine: Level.best (a refutation wins, else the strongest piece; unknown with none) and Level.all (the weakest; proved with none). reports: tribrach.evidence.v1 documents with the overall level (Level.all of the claims), each claim's key in order (contract:<id>, else <section>/<subject>) and the keys used more than once. diffs: base and head reports and their tribrach.evidence-diff.v1 (claims matched by key; refuted when newly refuted, else weaker or stronger by level; revised when the revision or stamp changed; removed, added; unchanged claims left out; base order, then new claims). Written by tools/EvidenceCases.lean."}
