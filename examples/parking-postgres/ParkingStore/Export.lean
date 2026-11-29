@@ -96,7 +96,7 @@ def constraintCases : List Case := [
 def cases : List Case := modelCases ++ constraintCases
 
 def inserted (c : Case) : List (String × Row) :=
-  c.steps.filterMap fun | .insert tn r => some (tn, r) | .delete .. => none
+  c.steps.filterMap fun | .insert tn r => some (tn, r) | _ => none
 
 def problems : List String :=
   (match build with | .ok _ => [] | .error e => [e]) ++
@@ -135,22 +135,5 @@ def file : Json := Json.mkObj [
     ("steps", Json.arr (c.steps.map Step.toJson).toArray), ("outcome", outcomeJson c)])).toArray)]
 
 def path : System.FilePath := "exported/parking.tables.json"
-
-def run (args : List String) : IO UInt32 := do
-  if !problems.isEmpty then
-    for p in problems do IO.eprintln s!"problem: {p}"
-    return 1
-  let text := file.pretty ++ "\n"
-  if args == ["--check"] then
-    let current ← IO.FS.readFile path
-    if current == text then
-      IO.println s!"{path} is up to date ({cases.length} cases)"
-      return 0
-    IO.eprintln s!"{path} is out of date; run `lake exe export`"
-    return 1
-  IO.FS.createDirAll "exported"
-  IO.FS.writeFile path text
-  IO.println s!"wrote {path}: {cases.length} cases"
-  return 0
 
 end Export
