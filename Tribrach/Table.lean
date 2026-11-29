@@ -365,24 +365,53 @@ def Db.delete (tables : List Table) (db : Db) (t : String) (key : Row) : Except 
   if gone.isEmpty then return db
   deleteRows tables (tables.length + 1) db t gone
 
-/-- One step of a conformance case. -/
+/-- A row with exactly a table's columns, in its order: columns the row
+lacks are `null`, columns the table lacks are dropped. -/
+def project (t : Table) (r : Row) : Row := t.columns.map fun c => (c.name, r.get c.name)
+
+/-- Move the rows to new tables, as a schema migration does. Each kept
+table keeps its rows, with new columns `null` and dropped columns gone; a
+new table starts empty; a dropped table's rows go. Every row must then pass
+the new tables' checks and keys, as if inserted again in table order
+(parents first), so a migration that adds a check some row breaks, or a key
+two rows share, is refused for the same reason an insert would be. -/
+def Db.migrate (new : List Table) (db : Db) : Except Refusal Db :=
+  let rows := new.flatMap fun t => (db.rows t.name).map fun r => (t.name, project t r)
+  rows.foldlM (fun d (tn, r) => d.insert new tn r) (new.map (·.name, []))
+
+/-- One step of a conformance case. `migrate` moves to a named version of
+the tables; later steps use it. -/
 inductive Step where
   | insert (table : String) (row : Row)
   | delete (table : String) (key : Row)
+  | migrate (version : String)
 
 def Step.apply (tables : List Table) (db : Db) : Step → Except Refusal Db
   | .insert t r => db.insert tables t r
   | .delete t k => db.delete tables t k
+  | .migrate v => throw ⟨"unknown-version", v⟩
 
-/-- Run steps until one is refused: the final rows, or the step's index and
-the refusal. -/
-def runSteps (tables : List Table) (steps : List Step) : Db ⊕ (Nat × Refusal) :=
-  let rec go : Nat → Db → List Step → Db ⊕ (Nat × Refusal)
-    | _, db, [] => .inl db
-    | i, db, s :: rest => match s.apply tables db with
-      | .ok db' => go (i + 1) db' rest
+/-- Run steps until one is refused, starting from empty `tables`: the final
+rows, or the step's index and the refusal. `versions` names the tables a
+`migrate` step moves to (`unknown-version` otherwise). -/
+def runStepsIn (versions : List (String × List Table)) (tables : List Table) (steps : List Step) :
+    Db ⊕ (Nat × Refusal) :=
+  let rec go : Nat → List Table → Db → List Step → Db ⊕ (Nat × Refusal)
+    | _, _, db, [] => .inl db
+    | i, ts, db, .migrate v :: rest =>
+      match versions.find? (·.1 == v) with
+      | none => .inr (i, ⟨"unknown-version", v⟩)
+      | some (_, ts') => match db.migrate ts' with
+        | .ok db' => go (i + 1) ts' db' rest
+        | .error e => .inr (i, e)
+    | i, ts, db, s :: rest => match s.apply ts db with
+      | .ok db' => go (i + 1) ts db' rest
       | .error e => .inr (i, e)
-  go 0 (tables.map (·.name, [])) steps
+  go 0 tables (tables.map (·.name, [])) steps
+
+/-- `runStepsIn` with no versions. -/
+def runSteps (tables : List Table) (steps : List Step) : Db ⊕ (Nat × Refusal) :=
+  runStepsIn [] tables steps
 
 /-! ## Rows on the wire
 
@@ -462,6 +491,7 @@ def Db.toJson (db : Db) : Json :=
 def Step.toJson : Step → Json
   | .insert t r => Json.mkObj [("insert", Json.str t), ("row", rowToJson r)]
   | .delete t k => Json.mkObj [("delete", Json.str t), ("key", rowToJson k)]
+  | .migrate v => Json.mkObj [("migrate", Json.str v)]
 
 end Table
 end Tribrach
