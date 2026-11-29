@@ -1,7 +1,7 @@
 """Validate format goldens: everything in tests/<kind>/valid must pass and
 everything in tests/<kind>/invalid must fail, for captures, feedback reports,
 triage results, manifests, vectors, exchanges, version cases and
-evidence reports. Evidence reports named on the command line are checked too
+evidence reports. Evidence reports and diffs named on the command line are checked too
 (python tools/check_captures.py REPORT.json). Also checks the committed outputs of
 the feedback-sources and export-formats examples against their schemas."""
 
@@ -33,6 +33,7 @@ SCHEMAS = {
         "exchanges.schema.json",
         "versions.schema.json",
         "evidence.schema.json",
+        "evidence-diff.schema.json",
     )
 }
 REGISTRY = Registry().with_resources(
@@ -56,6 +57,7 @@ REFRESH = validator("refresh.schema.json")
 EXCHANGES = validator("exchanges.schema.json")
 VERSIONS = validator("versions.schema.json")
 EVIDENCE = validator("evidence.schema.json")
+EVIDENCE_DIFF = validator("evidence-diff.schema.json")
 
 
 def problems(capture):
@@ -202,6 +204,8 @@ def check_exports():
           for p in sorted((ROOT / "examples" / "dto-parking" / "exported" / "versions").glob("*.json"))],
         *[(f"conformance/evidence.json report {c['id']}", lambda d: [e for e in evidence_problems(d) if not e.startswith("TR0601")], c["report"])
           for c in json.loads((ROOT / "tests" / "conformance" / "evidence.json").read_text())["reports"]],
+        *[(f"conformance/evidence.json diff {c['id']}", schema_only(EVIDENCE_DIFF), c["expect"])
+          for c in json.loads((ROOT / "tests" / "conformance" / "evidence.json").read_text())["diffs"]],
         ("conformance/replay.json vectors", vectors_problems, json.loads((ROOT / "tests" / "conformance" / "replay.json").read_text())["vectors"]),
     ]
     for name, check, doc in docs:
@@ -223,7 +227,8 @@ def main():
     failed |= check_goldens("versions", versions_problems)
     failed |= check_goldens("evidence", evidence_problems)
     for path in sys.argv[1:]:
-        errs = evidence_problems(json.loads(pathlib.Path(path).read_text()))
+        doc = json.loads(pathlib.Path(path).read_text())
+        errs = (schema_only(EVIDENCE_DIFF) if doc.get("format") == "tribrach.evidence-diff.v1" else evidence_problems)(doc)
         print(f"{'ok  ' if not errs else 'FAIL'} {path}{' (' + errs[0] + ')' if errs else ''}")
         failed |= bool(errs)
     failed |= check_outputs()

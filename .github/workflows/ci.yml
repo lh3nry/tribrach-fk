@@ -41,10 +41,14 @@ jobs:
               echo "::endgroup::"
             fi
           done
-      - name: A printed report follows the evidence schema
+      - name: A printed report and its diff follow the evidence schemas
         run: |
-          (cd examples/booking-race && lake exe report --json --tool ci=github-actions) > "$RUNNER_TEMP/evidence.json"
-          python tools/check_captures.py "$RUNNER_TEMP/evidence.json"
+          cd examples/booking-race
+          lake exe report --json --tool ci=github-actions > "$RUNNER_TEMP/evidence.json"
+          lake exe report diff "$RUNNER_TEMP/evidence.json" "$RUNNER_TEMP/evidence.json" --json --fail-on weaker,refuted > "$RUNNER_TEMP/diff.json"
+          lake exe report diff "$RUNNER_TEMP/evidence.json" "$RUNNER_TEMP/evidence.json"
+          cd ../..
+          python tools/check_captures.py "$RUNNER_TEMP/evidence.json" "$RUNNER_TEMP/diff.json"
       - name: No sorry or new axioms
         run: |
           if grep -rnE '\bsorry\b|^\s*axiom\s' --include='*.lean' Tribrach examples; then

@@ -295,8 +295,17 @@ the pinned core revision from `lake-manifest.json`, the Lean version and
 `schema/evidence.schema.json`; `tools/check_captures.py REPORT.json` also
 checks the two rules a schema can't say (the overall level is the weakest
 claim's, and keys are unique), and `tests/conformance/evidence.json`
-(written by `tools/EvidenceCases.lean`) records how levels combine and
-claims are keyed. Example: `examples/booking-race` (`lake exe report`,
+(written by `tools/EvidenceCases.lean`) records how levels combine,
+claims are keyed and reports compare.
+
+`lake exe report diff BASE.json HEAD.json` compares a pull request's report
+with its base branch's (`Evidence.diff`, `tribrach.evidence-diff.v1` with
+`--json`, schema `schema/evidence-diff.schema.json`). Each changed claim is
+`refuted` (newly), `weaker` or `stronger` by level, `revised` (the
+contract's revision or stamp changed), `removed` or `added`.
+`diff_reports_weaker` proves that every shared claim that got weaker has an
+entry saying so. `--fail-on weaker,refuted` makes it exit 1, so CI decides
+what blocks. Example: `examples/booking-race` (`lake exe report`,
 [REPORT.md](../examples/booking-race/REPORT.md)). The migration readiness
 report (#35) is planned as sections of this format.
 ## Tables and store adapters

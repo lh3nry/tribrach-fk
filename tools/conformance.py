@@ -493,6 +493,54 @@ def evidence_expect(doc):
     return {"level": level_all([c["level"] for _, c in claims]), "keys": keys, "duplicates": dups}
 
 
+CHANGES = ["refuted", "weaker", "revised", "removed", "added", "stronger"]
+
+
+def classify(b, h):
+    rank = LEVELS.index
+    if h["level"] == "refuted" and b["level"] != "refuted":
+        out = ["refuted"]
+    elif rank(h["level"]) < rank(b["level"]):
+        out = ["weaker"]
+    elif rank(b["level"]) < rank(h["level"]):
+        out = ["stronger"]
+    else:
+        out = []
+    if b.get("revision") != h.get("revision") or b.get("stamp") != h.get("stamp"):
+        out.append("revised")
+    return out
+
+
+def keyed(doc):
+    return [(claim_key(s["name"], c), c) for s in doc["sections"] for c in s["claims"]]
+
+
+def brief(c):
+    return {"level": c["level"], "statement": c["statement"],
+            **{k: c[k] for k in ("revision", "stamp") if k in c}}
+
+
+def evidence_diff(base, head):
+    """tribrach.evidence-diff.v1, as Tribrach.Evidence.diffJson writes it."""
+    bs, hs = keyed(base), keyed(head)
+    find = lambda k, cs: next((c for kk, c in cs if kk == k), None)
+    entries = []
+    for k, b in bs:
+        h = find(k, hs)
+        if h is None:
+            entries.append({"key": k, "changes": ["removed"], "base": brief(b)})
+        elif classify(b, h):
+            entries.append({"key": k, "changes": classify(b, h), "base": brief(b), "head": brief(h)})
+    for k, h in hs:
+        if find(k, bs) is None:
+            entries.append({"key": k, "changes": ["added"], "head": brief(h)})
+    return {"format": "tribrach.evidence-diff.v1",
+            "base": {"title": base["title"], "level": evidence_expect(base)["level"]},
+            "head": {"title": head["title"], "level": evidence_expect(head)["level"]},
+            "counts": {c: sum(c in e["changes"] for e in entries) for c in CHANGES},
+            "entries": entries}
+
+
 def report(label, got, want):
     ok = got == want
     print(f"{'ok  ' if ok else 'FAIL'} {label}")
@@ -538,6 +586,8 @@ def main():
     for c in ev["reports"]:
         failed |= report(f"evidence: {c['id']}", evidence_expect(c["report"]), c["expect"])
         failed |= report(f"evidence: {c['id']} level field", c["report"]["level"], c["expect"]["level"])
+    for c in ev["diffs"]:
+        failed |= report(f"evidence: diff {c['id']}", evidence_diff(c["base"], c["head"]), c["expect"])
     sys.exit(1 if failed else 0)
 
 
