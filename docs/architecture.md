@@ -265,6 +265,29 @@ versions.
   manifest, one entry per accepted revision, with its compatibility and
   evidence.
 
+## Evidence and reports
+
+Every report uses one vocabulary, weakest to strongest: `refuted` (a
+counterexample or failed check), `unknown`, `assumed` (stated, not
+established), `observed` (measured in a running system), `tested` (cases
+passed), `checked` (every case of a stated finite scope) and `proved` (a
+Lean theorem). Contract records keep their own words, mapped by
+`Level.ofCompat`: `checked` is `proved`, `declared` is `assumed`,
+`structural` is `unknown`.
+
+`Tribrach.Evidence` combines evidence in two ways, both proved never to
+strengthen a claim. For several pieces of evidence for one claim, a
+refutation wins and otherwise the strongest counts, and the result is
+always one of the pieces (`best_mem`, `best_refuted`). For a claim that
+needs several others, the weakest decides (`all_le`). `Claim.ofProof`
+takes the proof term itself, so a `proved` claim can't exist without one.
+
+A `Report` is sections of claims. `Report.main` prints Markdown for a pull
+request (a job summary or one comment) and `tribrach.evidence.v1` JSON.
+`ofCards` and `ofRaces` turn rule cards and interleaving searches into
+claims. Example: `examples/booking-race` (`lake exe report`,
+[REPORT.md](../examples/booking-race/REPORT.md)). The migration readiness
+report (#35) is planned as sections of this format.
 ## Tables and store adapters
 
 `Tribrach.Table` is the contract between the core and store adapters. It
