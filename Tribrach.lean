@@ -7,6 +7,7 @@ import Tribrach.Logic
 import Tribrach.Stratified
 import Tribrach.Triage
 import Tribrach.Cards
+import Tribrach.Interleave
 import Tribrach.Impact
 import Tribrach.Export
 import Tribrach.Schema

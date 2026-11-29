@@ -349,6 +349,16 @@ Findings keep the split between vacuity and mutation coverage:
 - a rule no seeded bug breaks is a coverage finding about the bug list and
   is only reported.
 
+**Interleavings.** `Tribrach.Interleave` splits each operation into steps
+over the shared state and the operation's local state (`Steps`). From every
+reachable state it starts two to `width` operations together and tries
+every interleaving, visiting each situation once. It reports a shortest
+trace that breaks an invariant, ends in a state no one-at-a-time order
+gives (not serialisable), or doesn't finish. A fix such as a conditional
+write is another `Steps`, so the same search shows it closes the race. A
+"no" is complete within the bound, and reported as checked, not proved.
+Example: `examples/booking-race`.
+
 `Setup.main` gives a ready-made command (`--write`, `--check`, `--json`),
 and `Setup.json` emits `tribrach.cards.v1`. The cards are checked over the
 search, not proved. Examples: `examples/feedback-triage` and the smaller
