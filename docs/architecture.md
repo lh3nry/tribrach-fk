@@ -285,7 +285,13 @@ takes the proof term itself, so a `proved` claim can't exist without one.
 A `Report` is sections of claims. `Report.main` prints Markdown for a pull
 request (a job summary or one comment) and `tribrach.evidence.v1` JSON.
 `ofCards` and `ofRaces` turn rule cards and interleaving searches into
-claims. Example: `examples/booking-race` (`lake exe report`,
+claims. A claim can name its contract (`Claim.about`, or
+`Claim.ofRevision` from a revision record, which is `unknown` when stale),
+with the revision and stamp; `Claim.key` matches claims across reports by
+contract id, or by section and subject (`TR0601` when two share a key).
+Printed reports carry `provenance`: the commit (`--commit` or `GITHUB_SHA`),
+the pinned core revision from `lake-manifest.json`, the Lean version and
+`--tool name=version`. Reports kept in the repository leave it out. Example: `examples/booking-race` (`lake exe report`,
 [REPORT.md](../examples/booking-race/REPORT.md)). The migration readiness
 report (#35) is planned as sections of this format.
 ## Tables and store adapters
