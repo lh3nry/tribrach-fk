@@ -1,5 +1,5 @@
 name = "booking-race"
-defaultTargets = ["Booking", "cards"]
+defaultTargets = ["Booking", "cards", "report"]
 
 [[require]]
 name = "tribrach"
@@ -11,3 +11,7 @@ name = "Booking"
 [[lean_exe]]
 name = "cards"
 root = "Main"
+
+[[lean_exe]]
+name = "report"
+root = "Report"

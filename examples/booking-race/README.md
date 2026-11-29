@@ -20,5 +20,11 @@ lake exe cards --write RULES.md   # regenerate RULES.md
 lake exe cards --json             # the same, with a races field
 ```
 
-`check.sh` fails if [RULES.md](RULES.md) is out of date, or if a variant's
+`lake exe report` writes [REPORT.md](REPORT.md), the change's verification
+report: the preservation theorem (`proved`), each rule card (`checked`) and
+each way of running (`checked`, or `refuted` with the race's trace), with
+the weakest claim deciding the overall level. `--json` prints it as
+`tribrach.evidence.v1`.
+
+`check.sh` fails if [RULES.md](RULES.md) or [REPORT.md](REPORT.md) is out of date, or if a variant's
 result changes (the race must still be found, and the fix must still hold).
