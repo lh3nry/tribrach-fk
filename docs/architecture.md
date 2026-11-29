@@ -265,6 +265,30 @@ versions.
   manifest, one entry per accepted revision, with its compatibility and
   evidence.
 
+## Logic layer
+
+`Tribrach.Logic` is a small Datalog engine with "unless" (negated) atoms.
+The engine is untrusted: each answer carries a why tree, and `Why.check`, a
+much smaller checker proved sound by `Why.check_sound`, re-verifies it.
+
+- **One stage.** `saturate` runs every rule together, so an "unless" may
+  only use given predicates. Over a derived predicate it would be read
+  before that predicate is complete; `saturate` reports this as `TR0302`
+  in `Result.issues`, along with unsafe rules (`TR0301`) and repeated rule
+  names (`TR0304`).
+- **Strata.** `Tribrach.Stratified` splits rules so that every predicate an
+  "unless" uses is derived entirely in a lower stratum, and `run` saturates
+  each stratum on top of the one below. A cycle through negation has no
+  strata and is refused (`TR0303`). `Run.check` re-checks every stratum's
+  trees and also that each stratum is closed under its rules, so the engine
+  missed nothing. `Run.check_iff` proves that a checked run holds exactly
+  the facts of the stratified program (`Perfect`), so "unless p" in a
+  checked run means "p does not follow from the strata below".
+- **Why trees across strata.** `Run.why?` replaces each leaf that a lower
+  stratum derived with that stratum's tree, so a full tree ends at given
+  facts. `Run.explain` reads an "unless" over a derived predicate as
+  "nothing derives ...".
+
 ## Feedback triage
 
 `Tribrach.Triage` replays a user's feedback report against a model and sorts
