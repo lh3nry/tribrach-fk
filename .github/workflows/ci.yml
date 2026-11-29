@@ -30,6 +30,8 @@ jobs:
         run: lake env lean --run tools/TableCases.lean
       - name: Evidence keys, revision claims and provenance
         run: lake env lean tools/EvidenceChecks.lean
+      - name: Evidence conformance cases match Tribrach.Evidence
+        run: lake env lean --run tools/EvidenceCases.lean
       - name: Build examples
         run: |
           for d in examples/*/; do
@@ -39,6 +41,10 @@ jobs:
               echo "::endgroup::"
             fi
           done
+      - name: A printed report follows the evidence schema
+        run: |
+          (cd examples/booking-race && lake exe report --json --tool ci=github-actions) > "$RUNNER_TEMP/evidence.json"
+          python tools/check_captures.py "$RUNNER_TEMP/evidence.json"
       - name: No sorry or new axioms
         run: |
           if grep -rnE '\bsorry\b|^\s*axiom\s' --include='*.lean' Tribrach examples; then
