@@ -10,7 +10,7 @@ are about the exported cases; what a real database does is only known once
 a store adapter replays them, so those claims stay `unknown` here.
 -/
 
-open Tribrach Tribrach.Evidence Tribrach.Table Parking.Store
+open Tribrach Tribrach.Evidence Tribrach.Table Parking.Store Parking.Recovery
 
 def report : Report where
   title := "Verification report: persisted parking sessions"
@@ -29,10 +29,37 @@ def report : Report where
         { subject := "row checks", statement := "Every inserted row's table checks agree with its wire type's Ty.check."
           level := if Export.problems.isEmpty then .checked else .refuted, source := "lake exe export"
           scope := some s!"{(Export.cases.flatMap Export.inserted).length} rows in {Export.cases.length} cases" }] },
+    { name := "Crash recovery: the naive design (Lean)"
+      claims := [
+        Claim.ofProof "Parking.Recovery.naive_retry_charges_twice" "Without an idempotency key, a crash after storing and the client's retry give two authorizations and two sessions for one request." "Parking.Recovery.naive_retry_charges_twice" naive_retry_charges_twice,
+        Claim.ofProof "Parking.Recovery.naive_orphan_invisible" "Without a request record, a crash after paying leaves an authorization that nothing stored points to." "Parking.Recovery.naive_orphan_invisible" naive_orphan_invisible] },
+    { name := "Crash recovery: safety of the keyed design (Lean)"
+      claims := [
+        Claim.ofProof "Parking.Recovery.Keyed.step_preserves" "Every step, crash, retry and reconciliation keeps it: stored sessions have payments' authorization for their request, a success means a stored session, and every authorization's request has a record." "Parking.Recovery.Keyed.step_preserves" @Keyed.step_preserves,
+        Claim.ofProof "Parking.Recovery.Keyed.model_preserves" "As a relational model, every allowed trace keeps the invariant (Tribrach.trace_preserves)." "Parking.Recovery.Keyed.model_preserves" Keyed.model_preserves,
+        Claim.ofProof "Parking.Recovery.Keyed.one_auth_each" "No authorization backs two requests' sessions." "Parking.Recovery.Keyed.one_auth_each" @Keyed.one_auth_each,
+        Claim.ofProof "Parking.Recovery.Keyed.orphan_visible" "An authorization with no session belongs to a request whose record isn't done, which reconciliation works through." "Parking.Recovery.Keyed.orphan_visible" @Keyed.orphan_visible,
+        Claim.ofProof "Parking.Recovery.keyed_retry_once" "On the schedule that charges the naive design twice, the keyed design pays once, stores one session and answers the client." "Parking.Recovery.keyed_retry_once" keyed_retry_once] },
+    { name := "Crash recovery: progress of the keyed design"
+      claims := [
+        Claim.ofProof "Parking.Recovery.Keyed.drain" "Once no attempt is running, reconciling every request with a record leaves none pending and every authorization with its session." "Parking.Recovery.Keyed.drain" @Keyed.drain,
+        { subject := "reconciler runs", statement := "A reconciler eventually visits every request not done, and retries stop or succeed. Nothing here says when."
+          level := .assumed, source := "assumption of Parking.Recovery.Keyed.drain" }] },
+    { name := "Crash recovery: assumptions"
+      claims := [
+        { subject := "payments idempotent", statement := "Payments answers the same idempotency key with the same authorization, and answers reconciliation's query. It is simulated deterministically (Keyed.pay)."
+          level := .assumed, source := "assumption of the model; test against the payments sandbox" },
+        { subject := "one session per request", statement := "The store keeps one session per request key and one per authorization, and a commit's writes land together."
+          level := .assumed, source := "the unique keys in exported/parking-recovery.tables.json; a database replay tests them" },
+        { subject := "recovery schedules", statement := "On every crash schedule, the reference store ends with exactly the keyed model's rows, and both faulty writes are refused."
+          level := if RecoveryExport.problems.isEmpty then .checked else .refuted, source := "lake exe export-recovery"
+          scope := some s!"{RecoveryExport.schedules.length} schedules and {RecoveryExport.backstops.length} faulty writes" }] },
     { name := "In a database"
       claims := [
         { subject := "replay", statement := "A real database reaches the same rows, or refuses the same step for the same reason, on every case."
           level := .unknown, source := "replay exported/parking.tables.json with a store adapter (tribrach-data)" },
+        { subject := "recovery replay", statement := "A real database reaches the same rows on every crash schedule and refuses both faulty writes."
+          level := .unknown, source := "replay exported/parking-recovery.tables.json with a store adapter (tribrach-data)" },
         { subject := "paid", statement := "Stored sessions' authorizations match their amount and currency, which spans two rows and no constraint holds."
           level := .unknown, source := "a query over the stored rows after the model cases (tribrach-data)" },
         { subject := "priced", statement := "Stored sessions' expiry and charge follow from the zone and length, which spans columns and no constraint holds."

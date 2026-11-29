@@ -1,6 +1,6 @@
 # Verification report: persisted parking sessions
 
-Overall: **unknown** (the weakest claim decides). 4 proved, 2 checked, 3 unknown.
+Overall: **unknown** (the weakest claim decides). 12 proved, 3 checked, 3 assumed, 4 unknown.
 
 ## Model (Lean)
 
@@ -18,11 +18,44 @@ Overall: **unknown** (the weakest claim decides). 4 proved, 2 checked, 3 unknown
 | CHECKED | On every model case, the reference store ends with exactly the model's rows. | lake exe export (6 model cases) |
 | CHECKED | Every inserted row's table checks agree with its wire type's Ty.check. | lake exe export (39 rows in 19 cases) |
 
+## Crash recovery: the naive design (Lean)
+
+| Evidence | Claim | Source |
+| --- | --- | --- |
+| PROVED | Without an idempotency key, a crash after storing and the client's retry give two authorizations and two sessions for one request. | theorem `Parking.Recovery.naive_retry_charges_twice` |
+| PROVED | Without a request record, a crash after paying leaves an authorization that nothing stored points to. | theorem `Parking.Recovery.naive_orphan_invisible` |
+
+## Crash recovery: safety of the keyed design (Lean)
+
+| Evidence | Claim | Source |
+| --- | --- | --- |
+| PROVED | Every step, crash, retry and reconciliation keeps it: stored sessions have payments' authorization for their request, a success means a stored session, and every authorization's request has a record. | theorem `Parking.Recovery.Keyed.step_preserves` |
+| PROVED | As a relational model, every allowed trace keeps the invariant (Tribrach.trace_preserves). | theorem `Parking.Recovery.Keyed.model_preserves` |
+| PROVED | No authorization backs two requests' sessions. | theorem `Parking.Recovery.Keyed.one_auth_each` |
+| PROVED | An authorization with no session belongs to a request whose record isn't done, which reconciliation works through. | theorem `Parking.Recovery.Keyed.orphan_visible` |
+| PROVED | On the schedule that charges the naive design twice, the keyed design pays once, stores one session and answers the client. | theorem `Parking.Recovery.keyed_retry_once` |
+
+## Crash recovery: progress of the keyed design
+
+| Evidence | Claim | Source |
+| --- | --- | --- |
+| PROVED | Once no attempt is running, reconciling every request with a record leaves none pending and every authorization with its session. | theorem `Parking.Recovery.Keyed.drain` |
+| ASSUMED | A reconciler eventually visits every request not done, and retries stop or succeed. Nothing here says when. | assumption of Parking.Recovery.Keyed.drain |
+
+## Crash recovery: assumptions
+
+| Evidence | Claim | Source |
+| --- | --- | --- |
+| ASSUMED | Payments answers the same idempotency key with the same authorization, and answers reconciliation's query. It is simulated deterministically (Keyed.pay). | assumption of the model; test against the payments sandbox |
+| ASSUMED | The store keeps one session per request key and one per authorization, and a commit's writes land together. | the unique keys in exported/parking-recovery.tables.json; a database replay tests them |
+| CHECKED | On every crash schedule, the reference store ends with exactly the keyed model's rows, and both faulty writes are refused. | lake exe export-recovery (9 schedules and 2 faulty writes) |
+
 ## In a database
 
 | Evidence | Claim | Source |
 | --- | --- | --- |
 | UNKNOWN | A real database reaches the same rows, or refuses the same step for the same reason, on every case. | replay exported/parking.tables.json with a store adapter (tribrach-data) |
+| UNKNOWN | A real database reaches the same rows on every crash schedule and refuses both faulty writes. | replay exported/parking-recovery.tables.json with a store adapter (tribrach-data) |
 | UNKNOWN | Stored sessions' authorizations match their amount and currency, which spans two rows and no constraint holds. | a query over the stored rows after the model cases (tribrach-data) |
 | UNKNOWN | Stored sessions' expiry and charge follow from the zone and length, which spans columns and no constraint holds. | a query over the stored rows after the model cases (tribrach-data) |
 

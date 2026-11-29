@@ -21,6 +21,21 @@ writes those sessions down and asks the same of the stored rows.
   core's `tests/conformance/tables.json`: model cases (the rows `persist`
   stores for some requests, checked against the reference store) and
   constraint cases (rows a faulty writer might send).
+- `ParkingStore/Recovery.lean`: paying and storing as separate steps,
+  with a crash possible at every boundary and clients that retry. The
+  naive design charges a retried request twice and can leave an
+  authorization nothing records (both shown by `decide` on concrete
+  schedules). The keyed design (idempotency key, a request record written
+  first, one commit transaction, a reconciler) keeps its invariant through
+  every step, crash and reconciliation (`Keyed.step_preserves`, and any
+  trace through `Tribrach.RelModel`), and `Keyed.drain` is the progress
+  claim: once attempts stop, reconciliation settles every request. Safety,
+  progress and the assumptions (payments idempotent per key, one session
+  per request in the store, the reconciler runs) are reported apart.
+- `lake exe export-recovery` writes `exported/parking-recovery.tables.json`:
+  the database writes the keyed design makes on nine crash schedules,
+  checked against the model's state, and two faulty writes the store must
+  refuse.
 - `lake exe report` writes [REPORT.md](REPORT.md). Proofs are `proved`, the
   checks on the exported cases are `checked`, and what a real database does
   is `unknown` until a store adapter replays the cases. The PostgreSQL
@@ -28,5 +43,5 @@ writes those sessions down and asks the same of the stored rows.
   no constraint holds, and reports them as `tested`.
 
 Boundaries: Lean proves properties of this model, not of PostgreSQL. An
-authorization isn't a captured payment. Crashes between authorizing and
-storing are a later step (#32).
+authorization isn't a captured payment. Payments is simulated, so its
+idempotency is an assumption to test against its sandbox, not a result.

@@ -1,5 +1,5 @@
 name = "parking-postgres"
-defaultTargets = ["ParkingStore", "export", "report"]
+defaultTargets = ["ParkingStore", "export", "export-recovery", "report"]
 
 [[require]]
 name = "tribrach"
@@ -17,6 +17,10 @@ name = "ParkingStore"
 [[lean_exe]]
 name = "export"
 root = "Export"
+
+[[lean_exe]]
+name = "export-recovery"
+root = "ExportRecovery"
 
 [[lean_exe]]
 name = "report"
