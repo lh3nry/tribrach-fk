@@ -5,6 +5,7 @@ import Tribrach.Package
 import Tribrach.Contract
 import Tribrach.Logic
 import Tribrach.Triage
+import Tribrach.Cards
 import Tribrach.Impact
 import Tribrach.Export
 import Tribrach.Schema

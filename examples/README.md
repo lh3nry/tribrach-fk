@@ -10,6 +10,7 @@ they never contain code or data from a real application.
 | [shipments](shipments) | A relational contract: refusals, failures and several valid outcomes per operation |
 | [feedback-sources](feedback-sources) | Pulling feedback from an issue form, a crash reporter and a helpdesk into triage, and routing each verdict back, offline |
 | [feedback-triage](feedback-triage) | Replaying user feedback against the model to sort code bugs from spec questions |
+| [rule-cards](rule-cards) | The smallest use of the rule cards library: a two-seat booking model, its rules and seeded bugs, and the generated page |
 | [data-flow](data-flow) | The logic layer: asking "does personal data reach telemetry?" and getting checked, plain-English why trees |
 | [third-party-instrument](third-party-instrument) | An outside package owning links through its `tribrach-package.toml`, and the diagnostics for missing and conflicting owners |
 | [capture-schema](capture-schema) | Describing the capture format in Lean and generating `schema/capture.schema.json` from it, with the Lean checker run on the goldens |
