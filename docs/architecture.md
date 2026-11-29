@@ -326,6 +326,34 @@ names the environment variable for each token, never the token itself.
 `examples/feedback-sources` shows offline stubs; live connectors belong in a
 separate repository, like the instruments.
 
+## Rule cards
+
+`Tribrach.Cards` turns a model's rules into a page someone who doesn't read
+Lean can check. A project supplies a `Setup` for its `Model`:
+
+- the operations to search, a start state and a depth bound;
+- how states and operations are shown, and a finite set of outcomes
+  (including broken states) to try when asking whether a rule can say no;
+- its rules (`applies`, `holds`), seeded bugs, "Did you know?" questions
+  (each with its own memo) and finding fixtures;
+- optionally, the page's project-specific wording (`Text`).
+
+The library searches every state reachable in up to `depth` operations,
+builds a card per rule (allowed examples, the first example per seeded bug
+it catches, a rejection witness), and answers questions with a tabled
+breadth-first search, so a "no" over all reachable situations is complete.
+Findings keep the split between vacuity and mutation coverage:
+
+- a model violation, a rule that never applies and a rule that never says no
+  fail the build;
+- a rule no seeded bug breaks is a coverage finding about the bug list and
+  is only reported.
+
+`Setup.main` gives a ready-made command (`--write`, `--check`, `--json`),
+and `Setup.json` emits `tribrach.cards.v1`. The cards are checked over the
+search, not proved. Examples: `examples/feedback-triage` and the smaller
+`examples/rule-cards`.
+
 ## Build plan
 
 Tribrach is written fresh against this design and its own neutral examples.

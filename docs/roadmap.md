@@ -270,8 +270,10 @@ replayed instead of guessed at. Library: `Tribrach.Triage`; example:
 ## Rule cards
 
 The real risk in a spec is proving the wrong statement. Rule cards let someone
-who doesn't read Lean check what a rule means. Prototype:
-`examples/feedback-triage` (`lake exe cards`, [RULES.md](../examples/feedback-triage/RULES.md)).
+who doesn't read Lean check what a rule means. The library is `Tribrach.Cards`;
+examples: `examples/feedback-triage` (`lake exe cards`,
+[RULES.md](../examples/feedback-triage/RULES.md)) and the smaller
+`examples/rule-cards`.
 
 - **Each card shows** the rule in plain English, situations it allows, and the
   realistic bugs it catches, with what a buggy app would show. The page also
