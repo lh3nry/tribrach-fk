@@ -311,6 +311,13 @@ holds no database code.
   or refuse the same step for the same reason. Before writing, the tool
   checks that every row's table checks agree with the object type's own
   `Ty.check`, so store rules and wire rules can't drift apart.
+- **Migrations.** `Db.migrate` moves a store to new tables: each kept row
+  is projected onto the new columns (new ones null, dropped ones gone),
+  dropped tables' rows go, and every row is inserted again in table order,
+  so a migration is refused for exactly the reason an insert would be (a
+  column made required while a row has it null, a new unique key two rows
+  share). A `migrate` step names a version from `tables.json`'s
+  `versions`; later steps use its tables (`runStepsIn`).
 
 Adapters for particular stores live in `tribrach-data`. Example:
 `examples/parking-postgres` stores the DTO example's parking sessions,
