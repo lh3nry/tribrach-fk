@@ -288,6 +288,31 @@ request (a job summary or one comment) and `tribrach.evidence.v1` JSON.
 claims. Example: `examples/booking-race` (`lake exe report`,
 [REPORT.md](../examples/booking-race/REPORT.md)). The migration readiness
 report (#35) is planned as sections of this format.
+## Tables and store adapters
+
+`Tribrach.Table` is the contract between the core and store adapters. It
+holds no database code.
+
+- **Tables from types.** `Table.ofTy` turns an object `Ty` into columns and
+  named checks. Required fields are not null. A `decimal` (money) is an
+  integer column, an instant is integer seconds in UTC, and nested values
+  are a JSON column whose shape is one check. Keys are declared alongside:
+  a primary key, unique keys, and foreign keys with a delete rule
+  (`restrict`, `cascade`, `setNull`). `Table.issues` reports bad keys
+  (`TR0501` to `TR0505`).
+- **Capabilities.** An adapter declares what its store enforces
+  (`Capability`, with patterns named one by one). `split` sends every other
+  check to the app's decoders, and `split_iff` proves that the two halves
+  together accept exactly the rows the table accepts.
+- **Behaviour.** `Db.insert` and `Db.delete` are the reference semantics
+  for checks, keys and delete rules. `tests/conformance/tables.json`
+  (written by `tools/TableCases.lean`) records them on neutral tables; an
+  adapter creates the tables in a real store and must reach the same rows
+  or refuse the same step for the same reason. Before writing, the tool
+  checks that every row's table checks agree with the object type's own
+  `Ty.check`, so store rules and wire rules can't drift apart.
+
+Adapters for particular stores live in `tribrach-data`.
 
 ## Logic layer
 
