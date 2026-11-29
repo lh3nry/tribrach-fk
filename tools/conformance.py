@@ -176,9 +176,30 @@ def real_date(s):
     return 1 <= m <= 12 and 1 <= d <= days[m - 1]
 
 
+def utc_year_in_range(s):
+    """An instant's time in UTC still has a four-digit year."""
+    if len(s) <= 20:
+        return True
+    try:
+        secs = int(s[11:13]) * 3600 + int(s[14:16]) * 60 + int(s[17:19])
+        off = int(s[20:22]) * 3600 + int(s[23:25]) * 60
+        date = (int(s[0:4]), int(s[5:7]), int(s[8:10]))
+    except ValueError:
+        return True  # not an instant's shape; the tree decides
+    if s[19] == "+":
+        return date != (0, 1, 1) or off <= secs
+    if s[19] == "-":
+        return date != (9999, 12, 31) or secs + off < 86400
+    return True
+
+
+def calendar_ok(s):
+    return real_date(s) and utc_year_in_range(s)
+
+
 def pattern_matches(case, s):
     """What instruments check: the tree, plus the calendar where asked."""
-    return tree_matches(case["tree"], s) and (not case.get("calendar") or real_date(s))
+    return tree_matches(case["tree"], s) and (not case.get("calendar") or calendar_ok(s))
 
 
 class WireError(Exception):
@@ -212,16 +233,39 @@ INSTANT = None  # the instant regex, read from patterns.json in main()
 DECIMAL = None
 
 
+def days_from_civil(y, m, d):
+    """Days since 1970-01-01, proleptic Gregorian, for any year (year 0 too)."""
+    y -= m <= 2
+    era = y // 400
+    yoe = y - era * 400
+    doy = (153 * (m + (-3 if m > 2 else 9)) + 2) // 5 + d - 1
+    doe = yoe * 365 + yoe // 4 - yoe // 100 + doy
+    return era * 146097 + doe - 719468
+
+
+def civil_from_days(z):
+    z += 719468
+    era = z // 146097
+    doe = z - era * 146097
+    yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365
+    doy = doe - (365 * yoe + yoe // 4 - yoe // 100)
+    mp = (5 * doy + 2) // 153
+    d = doy - (153 * mp + 2) // 5 + 1
+    m = mp + (3 if mp < 10 else -9)
+    return yoe + era * 400 + (m <= 2), m, d
+
+
 def read_instant(s):
-    import datetime
     if not matches(INSTANT, s):
         raise WireError("not an instant")
     y, mo, d, h, mi, se = (int(s[a:b]) for a, b in ((0, 4), (5, 7), (8, 10), (11, 13), (14, 16), (17, 19)))
-    t = datetime.datetime(y, mo, d, h, mi, se)
+    t = days_from_civil(y, mo, d) * 86400 + h * 3600 + mi * 60 + se
     if s[19] != "Z":
-        off = datetime.timedelta(hours=int(s[20:22]), minutes=int(s[23:25]))
+        off = int(s[20:22]) * 3600 + int(s[23:25]) * 60
         t = t - off if s[19] == "+" else t + off
-    return f"{t.year:04d}-{t:%m-%dT%H:%M:%S}Z"
+    y, mo, d = civil_from_days(t // 86400)
+    r = t % 86400
+    return f"{y:04d}-{mo:02d}-{d:02d}T{r // 3600:02d}:{r % 3600 // 60:02d}:{r % 60:02d}Z"
 
 
 def whole(v):
@@ -278,7 +322,7 @@ def read_wire(schema, v):
                 raise WireError("not a decimal in bounds")
             return str(int(v))
         if pat == INSTANT:
-            if not real_date(v):
+            if not calendar_ok(v):
                 raise WireError("not a day that exists")
             return read_instant(v)
         if not schema.get("minLength", 0) <= len(v) <= schema.get("maxLength", len(v)):
@@ -439,7 +483,7 @@ def main():
         for want, key in ((True, "accept"), (False, "reject")):
             for s in c[key]:
                 label = f"patterns: {c['name']} {key}s {s!r}"
-                cal = not c.get("calendar") or real_date(s)
+                cal = not c.get("calendar") or calendar_ok(s)
                 failed |= report(label + " (regex)", matches(c["regex"], s) and cal, want)
                 failed |= report(label + " (tree)", pattern_matches(c, s), want)
     global INSTANT, DECIMAL
