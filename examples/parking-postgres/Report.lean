@@ -12,6 +12,29 @@ a store adapter replays them, so those claims stay `unknown` here.
 
 open Tribrach Tribrach.Evidence Tribrach.Table Parking.Store
 
+def designName (d : Parking.Backfill.Design) : String :=
+  match d.guarded, d.dualWrite with
+  | false, false => "naive (no version guard, version 1 writers still running)"
+  | true, false => "version guard only (version 1 writers still running)"
+  | false, true => "dual writes only (no version guard)"
+  | true, true => "guarded (dual writes and a version guard)"
+
+def searchDepth : Nat := 7
+
+def backfillSearch : List Claim :=
+  [Parking.Backfill.naive, ⟨true, false⟩, ⟨false, true⟩, Parking.Backfill.guarded].map fun d =>
+    let (found, n) := Parking.Backfill.search d searchDepth
+    match found with
+    | some trace =>
+      { subject := s!"backfill search: {designName d}"
+        statement := s!"Bounded search finds a violation in the {designName d} design: " ++
+          ", ".intercalate (trace.map Parking.Backfill.Op.render)
+        level := .checked, source := "Parking.Backfill.search", scope := some s!"{n} sequences of up to {searchDepth} ops, chunks of 1" }
+    | none =>
+      { subject := s!"backfill search: {designName d}"
+        statement := s!"Bounded search finds no violation in the {designName d} design."
+        level := .checked, source := "Parking.Backfill.search", scope := some s!"{n} sequences of up to {searchDepth} ops, chunks of 1" }
+
 def report : Report where
   title := "Verification report: persisted parking sessions"
   sections := [
@@ -29,8 +52,26 @@ def report : Report where
         { subject := "row checks", statement := "Every inserted row's table checks agree with its wire type's Ty.check."
           level := if Export.problems.isEmpty then .checked else .refuted, source := "lake exe export"
           scope := some s!"{(Export.cases.flatMap Export.inserted).length} rows in {Export.cases.length} cases" }] },
+    { name := "Backfill under concurrent writes: bounded search"
+      claims := backfillSearch },
+    { name := "Backfill under concurrent writes: safety (Lean)"
+      claims := [
+        Claim.ofProof "Parking.Backfill.step_preserves" "With dual writes and a version-guarded UPDATE, every application write, backfill step, crash and retried chunk keeps each row's new column empty or exactly f(old), and filled below the marker. Proved for any per-row transformation f." "Parking.Backfill.step_preserves" @Parking.Backfill.step_preserves,
+        Claim.ofProof "Parking.Backfill.model_preserves" "As a relational model, every allowed trace keeps that invariant (Tribrach.trace_preserves)." "Parking.Backfill.model_preserves" @Parking.Backfill.model_preserves,
+        Claim.ofProof "Parking.Backfill.complete_of_marker" "Once the marker passes every id, the table is validated: every row's new column is f(old)." "Parking.Backfill.complete_of_marker" @Parking.Backfill.complete_of_marker,
+        Claim.ofProof "Parking.Backfill.naive_lost_update" "In the naive design, an extension between a chunk's read and its write is overwritten with the old length." "Parking.Backfill.naive_lost_update" Parking.Backfill.naive_lost_update,
+        Claim.ofProof "Parking.Backfill.naive_marker_lies" "In the naive design, the marker can pass every id it saw while a later row has no value." "Parking.Backfill.naive_marker_lies" Parking.Backfill.naive_marker_lies] },
+    { name := "Backfill under concurrent writes: progress"
+      claims := [
+        Claim.ofProof "Parking.Backfill.finish" "If the worker runs whole chunks often enough, the marker passes every id within as many chunks as there are rows left, and the table is validated." "Parking.Backfill.finish" @Parking.Backfill.finish,
+        { subject := "backfill fairness", statement := "The worker eventually runs whole chunks, and the application doesn't keep inserting faster than it backfills. Nothing here says when."
+          level := .assumed, source := "assumption of Parking.Backfill.finish" },
+        { subject := "backfill store facts", statement := "Ids only grow, each step is one transaction, every application write bumps the row's version, and the validation query runs before the column is made required."
+          level := .assumed, source := "assumptions of Parking.Backfill; the PostgreSQL fixture (tribrach-data) tests the conflicting writes" }] },
     { name := "In a database"
       claims := [
+        { subject := "backfill fixture", statement := "On PostgreSQL, a chunk's UPDATE racing an application write loses the write without a version guard and keeps it with one, and an interrupted backfill resumes from its marker."
+          level := .unknown, source := "the backfill fixture in tribrach-data" },
         { subject := "replay", statement := "A real database reaches the same rows, or refuses the same step for the same reason, on every case."
           level := .unknown, source := "replay exported/parking.tables.json with a store adapter (tribrach-data)" },
         { subject := "paid", statement := "Stored sessions' authorizations match their amount and currency, which spans two rows and no constraint holds."

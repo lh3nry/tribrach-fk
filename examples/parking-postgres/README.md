@@ -21,6 +21,18 @@ writes those sessions down and asks the same of the stored rows.
   core's `tests/conformance/tables.json`: model cases (the rows `persist`
   stores for some requests, checked against the reference store) and
   constraint cases (rows a faulty writer might send).
+- `ParkingStore/Backfill.lean`: version 2 adds a column computed from an
+  old one (length in minutes from seconds), filled by a chunked backfill
+  (read a chunk, write it, store the marker) while the application keeps
+  inserting and extending sessions, with crashes anywhere. A bounded search
+  over every interleaving of up to 7 steps finds the lost update and the
+  lying marker when either coordination rule is missing (dual writes from
+  every application writer, and an UPDATE guarded by the row's version),
+  and none with both. For that design `step_preserves` proves the column
+  is always empty or exactly `f old` for any per-row `f`, and filled below
+  the marker, so retried chunks can't corrupt it. `complete_of_marker` makes
+  the marker's completion a validated table, and `finish` is the progress
+  claim under a fairness assumption.
 - `lake exe report` writes [REPORT.md](REPORT.md). Proofs are `proved`, the
   checks on the exported cases are `checked`, and what a real database does
   is `unknown` until a store adapter replays the cases. The PostgreSQL
