@@ -17,10 +17,10 @@ def report : Report where
   sections := [
     { name := "Model (Lean)"
       claims := [
-        Claim.ofProof "Parking.Store.persist" "After any request, every stored session has an authorization for its amount and currency, a known zone, a valid length, the zone's charge for it, and unique ids." "Parking.Store.persist_preserves" persist_preserves,
-        Claim.ofProof "Parking.Store.persist" "A request that isn't started stores nothing." "Parking.Store.persist_rejected_keeps" persist_rejected_keeps,
-        Claim.ofProof "Parking.Store.persist" "A started answer means the session is stored with the answer's charge and expiry." "Parking.Store.persist_started_stored" persist_started_stored,
-        Claim.ofProof "Parking.Store.runAll" "Any sequence of valid requests from an empty store keeps every invariant." "Parking.Store.runAll_inv" runAll_inv] },
+        Claim.ofProof "Parking.Store.persist_preserves" "After any request, every stored session has an authorization for its amount and currency, a known zone, a valid length, the zone's charge for it, and unique ids." "Parking.Store.persist_preserves" persist_preserves,
+        Claim.ofProof "Parking.Store.persist_rejected_keeps" "A request that isn't started stores nothing." "Parking.Store.persist_rejected_keeps" persist_rejected_keeps,
+        Claim.ofProof "Parking.Store.persist_started_stored" "A started answer means the session is stored with the answer's charge and expiry." "Parking.Store.persist_started_stored" persist_started_stored,
+        Claim.ofProof "Parking.Store.runAll_inv" "Any sequence of valid requests from an empty store keeps every invariant." "Parking.Store.runAll_inv" runAll_inv] },
     { name := "Tables and cases"
       claims := [
         { subject := "model rows", statement := "On every model case, the reference store ends with exactly the model's rows."
