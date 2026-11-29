@@ -398,7 +398,7 @@ def runStepsIn (versions : List (String × List Table)) (tables : List Table) (s
     Db ⊕ (Nat × Refusal) :=
   let rec go : Nat → List Table → Db → List Step → Db ⊕ (Nat × Refusal)
     | _, _, db, [] => .inl db
-    | i, ts, db, .migrate v :: rest =>
+    | i, _, db, .migrate v :: rest =>
       match versions.find? (·.1 == v) with
       | none => .inr (i, ⟨"unknown-version", v⟩)
       | some (_, ts') => match db.migrate ts' with
