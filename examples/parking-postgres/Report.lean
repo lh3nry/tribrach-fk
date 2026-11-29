@@ -23,19 +23,19 @@ def report : Report where
         Claim.ofProof "Parking.Store.runAll" "Any sequence of valid requests from an empty store keeps every invariant." "Parking.Store.runAll_inv" runAll_inv] },
     { name := "Tables and cases"
       claims := [
-        { subject := "exported/parking.tables.json", statement := "On every model case, the reference store ends with exactly the model's rows."
+        { subject := "model rows", statement := "On every model case, the reference store ends with exactly the model's rows."
           level := if Export.problems.isEmpty then .checked else .refuted, source := "lake exe export"
           scope := some s!"{Export.modelCases.length} model cases" },
-        { subject := "exported/parking.tables.json", statement := "Every inserted row's table checks agree with its wire type's Ty.check."
+        { subject := "row checks", statement := "Every inserted row's table checks agree with its wire type's Ty.check."
           level := if Export.problems.isEmpty then .checked else .refuted, source := "lake exe export"
           scope := some s!"{(Export.cases.flatMap Export.inserted).length} rows in {Export.cases.length} cases" }] },
     { name := "In a database"
       claims := [
-        { subject := "store adapter", statement := "A real database reaches the same rows, or refuses the same step for the same reason, on every case."
+        { subject := "replay", statement := "A real database reaches the same rows, or refuses the same step for the same reason, on every case."
           level := .unknown, source := "replay exported/parking.tables.json with a store adapter (tribrach-data)" },
-        { subject := "store adapter", statement := "Stored sessions' authorizations match their amount and currency, which spans two rows and no constraint holds."
+        { subject := "paid", statement := "Stored sessions' authorizations match their amount and currency, which spans two rows and no constraint holds."
           level := .unknown, source := "a query over the stored rows after the model cases (tribrach-data)" },
-        { subject := "store adapter", statement := "Stored sessions' expiry and charge follow from the zone and length, which spans columns and no constraint holds."
+        { subject := "priced", statement := "Stored sessions' expiry and charge follow from the zone and length, which spans columns and no constraint holds."
           level := .unknown, source := "a query over the stored rows after the model cases (tribrach-data)" }] }]
 
 def main (args : List String) : IO UInt32 := report.main args
