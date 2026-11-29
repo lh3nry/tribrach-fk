@@ -170,21 +170,78 @@ structure Claim where
   scope : Option String := none
   /-- For a refutation: the counterexample, one line per step. -/
   trace : List String := []
+  /-- The contract the claim is about, if any, with its revision and stamp
+  when the report was made. Reports from two commits match claims by
+  `Claim.key`, so this is what lets a claim be followed across commits. -/
+  contract : Option String := none
+  revision : Option Nat := none
+  stamp : Option String := none
 
 /-- A `proved` claim. It takes the proof itself, so it can't be made
 without one. -/
 def Claim.ofProof (subject statement theorem_ : String) {p : Prop} (_proof : p) : Claim :=
   { subject, statement, level := .proved, source := s!"theorem `{theorem_}`" }
 
+/-- Tie a claim to a contract: its id, current revision and stamp. -/
+def Claim.about (c : Claim) (k : Contract) : Claim :=
+  { c with contract := some k.id.value, revision := some k.revision, stamp := some k.stamp }
+
+/-- The claim a revision record makes: that revision `r.revision` of the
+contract keeps compatibility with the one before, at the record's level
+(`Level.ofCompat`). A record whose stamp no longer matches the contract
+(`Revision.stale`) is `unknown`: its evidence was for another definition. -/
+def Claim.ofRevision (k : Contract) (r : Revision) : Claim :=
+  let stale := match r.stamp with
+    | some st => r.revision == k.revision && st != k.stamp
+    | none => false
+  let (level, source) : Level × String := match r.compat with
+    | .refuted e => (.refuted, e)
+    | .structural => (.unknown, "structural only")
+    | .declared n => (.assumed, n)
+    | .tested suite => (.tested, suite)
+    | .checked e => (.proved, e)
+  { subject := k.id.value
+    statement := s!"revision {r.revision} of {k.id.value} keeps compatibility with revision {r.revision - 1}"
+    level := if stale then .unknown else level
+    source := if stale then s!"{source} (stale: recorded at stamp {r.stamp.getD ""}, now {k.stamp})" else source
+    contract := some k.id.value, revision := some r.revision, stamp := some k.stamp }
+
 structure Section where
   name : String
   claims : List Claim
 
+/-- What produced a report: the commit it describes, the core revision the
+project pins (from its `lake-manifest.json`), the Lean version, and other
+tools by name and version (instruments, adapters, the caller's own). -/
+structure Provenance where
+  commit : Option String := none
+  core : Option String := none
+  lean : String := Lean.versionString
+  tools : List (String × String) := []
+
 structure Report where
   title : String
   sections : List Section
+  provenance : Option Provenance := none
 
 def Report.claims (r : Report) : List Claim := r.sections.flatMap (·.claims)
+
+/-- How a claim is matched across reports: by its contract id when it has
+one, otherwise by section and subject. -/
+def Claim.key (sectionName : String) (c : Claim) : String :=
+  match c.contract with
+  | some id => s!"contract:{id}"
+  | none => s!"{sectionName}/{c.subject}"
+
+/-- Every claim with its key, in report order. -/
+def Report.keyed (r : Report) : List (String × Claim) :=
+  r.sections.flatMap fun s => s.claims.map fun c => (Claim.key s.name c, c)
+
+/-- Keys used by more than one claim, which a diff couldn't tell apart
+(`TR0601`). -/
+def Report.duplicateKeys (r : Report) : List String :=
+  let ks := r.keyed.map (·.1)
+  (ks.filter (fun k => (ks.filter (· == k)).length > 1)).eraseDups
 
 /-- The level the whole report supports: the weakest claim. -/
 def Report.level (r : Report) : Level := Level.all (r.claims.map (·.level))
@@ -203,45 +260,96 @@ def Report.render (r : Report) : String :=
       [""] ++
       (sec.claims.filter (!·.trace.isEmpty)).flatMap (fun c =>
         [s!"**{c.statement}**: counterexample", ""] ++ c.trace.map (fun l => s!"1. {l}") ++ [""])) ++
-    ["Levels, weakest to strongest: refuted, unknown, assumed, observed, tested, checked (every case within a stated scope), proved (a Lean theorem).", ""]
+    ["Levels, weakest to strongest: refuted, unknown, assumed, observed, tested, checked (every case within a stated scope), proved (a Lean theorem).", ""] ++
+    (match r.provenance with
+     | none => []
+     | some p => [s!"Produced from {(p.commit.map (s!"commit `{·}`")).getD "an unknown commit"}, core {(p.core.map (s!"`{·}`")).getD "(unpinned)"}, Lean {p.lean}{String.join (p.tools.map fun (n, v) => s!", {n} {v}")}.", ""])
   "\n".intercalate lines
 
 def Claim.toJson (c : Claim) : Json :=
   Json.mkObj ([("subject", Json.str c.subject), ("statement", Json.str c.statement),
     ("level", Json.str c.level.name), ("source", Json.str c.source)] ++
     (c.scope.map (fun s => [("scope", Json.str s)])).getD [] ++
-    (if c.trace.isEmpty then [] else [("trace", Json.arr (c.trace.map Json.str).toArray)]))
+    (if c.trace.isEmpty then [] else [("trace", Json.arr (c.trace.map Json.str).toArray)]) ++
+    (c.contract.map (fun s => [("contract", Json.str s)])).getD [] ++
+    (c.revision.map (fun n => [("revision", (n : Json))])).getD [] ++
+    (c.stamp.map (fun s => [("stamp", Json.str s)])).getD [])
+
+def Provenance.toJson (p : Provenance) : Json :=
+  Json.mkObj ((p.commit.map (fun s => [("commit", Json.str s)])).getD [] ++
+    (p.core.map (fun s => [("core", Json.str s)])).getD [] ++
+    [("lean", Json.str p.lean), ("tools", Json.mkObj (p.tools.map fun (n, v) => (n, Json.str v)))])
 
 def Report.toJson (r : Report) : Json :=
   Json.mkObj [("format", "tribrach.evidence.v1"), ("title", Json.str r.title),
     ("level", Json.str r.level.name),
     ("sections", Json.arr (r.sections.map (fun s => Json.mkObj [("name", Json.str s.name),
-      ("claims", Json.arr (s.claims.map Claim.toJson).toArray)])).toArray)]
+      ("claims", Json.arr (s.claims.map Claim.toJson).toArray)])).toArray)] |>.mergeObj
+    (Json.mkObj ((r.provenance.map (fun p => [("provenance", p.toJson)])).getD []))
 
-/-- `report [--write PATH | --check PATH | --json]`. The Markdown suits a
-pull request's job summary or a single comment. Fails only if writing or
-checking fails; a refuted claim is reported, not an error, so the caller
+/-- The core revision a project pins: the `rev` of the `tribrach` package
+in `lake-manifest.json` in the current directory, if there is one. -/
+def coreRevision : IO (Option String) := do
+  let some text ← (some <$> IO.FS.readFile "lake-manifest.json").catchExceptions (fun _ => pure none)
+    | return none
+  let .ok j := Json.parse text | return none
+  let .ok (.arr pkgs) := j.getObjVal? "packages" | return none
+  for p in pkgs do
+    if let .ok "tribrach" := p.getObjValAs? String "name" then
+      if let .ok rev := p.getObjValAs? String "rev" then return some rev
+  return none
+
+/-- `report [--write PATH | --check PATH | --json] [--commit SHA] [--tool NAME=VERSION]…`.
+The Markdown suits a pull request's job summary or a single comment.
+
+Printed reports (Markdown to stdout, and `--json`) say what produced them
+(`Provenance`): the commit from `--commit` or `GITHUB_SHA`, the core
+revision from `lake-manifest.json`, the Lean version and each `--tool`. A
+file kept in the repository (`--write`, `--check`) leaves provenance out,
+since it can't name its own commit.
+
+Fails if writing or checking fails, or if two claims share a key
+(`TR0601`); a refuted claim is reported, not an error, so the caller
 decides. -/
 def Report.main (r : Report) (args : List String) : IO UInt32 := do
-  let text := r.render
-  match args with
+  let rec flags : List String → Option String × List (String × String) × List String
+    | "--commit" :: c :: rest => let (_, t, m) := flags rest; (some c, t, m)
+    | "--tool" :: nv :: rest =>
+      let (c, t, m) := flags rest
+      match nv.splitOn "=" with
+      | n :: v :: more => (c, (n, "=".intercalate (v :: more)) :: t, m)
+      | _ => (c, t, nv :: m)
+    | a :: rest => let (c, t, m) := flags rest; (c, t, a :: m)
+    | [] => (none, [], [])
+  let (commit, tools, mode) := flags args
+  let dups := r.duplicateKeys
+  if !dups.isEmpty then
+    IO.eprintln s!"TR0601 claims share a key, so reports can't be compared claim by claim: {", ".intercalate dups}; Lean: Tribrach.Evidence.Claim.key; fix: give each claim its own contract or subject"
+    return 1
+  let stamped : IO Report := do
+    let commit ← match commit with
+      | some c => pure (some c)
+      | none => IO.getEnv "GITHUB_SHA"
+    let core ← coreRevision
+    pure { r with provenance := some { commit, core, tools := tools ++ ((r.provenance.map (·.tools)).getD []) } }
+  match mode with
   | ["--write", path] =>
-    IO.FS.writeFile path text
+    IO.FS.writeFile path r.render
     IO.println s!"wrote {path}"
     return 0
   | ["--check", path] =>
     let current ← IO.FS.readFile path
-    if current == text then
+    if current == r.render then
       IO.println s!"{path} is up to date"
       return 0
     IO.println s!"{path} is out of date; run `lake exe report --write {path}`. Expected:"
-    IO.print text
+    IO.print r.render
     return 1
   | ["--json"] =>
-    IO.println r.toJson.pretty
+    IO.println (← stamped).toJson.pretty
     return 0
   | _ =>
-    IO.print text
+    IO.print (← stamped).render
     return 0
 
 /-! ## Claims from Tribrach's own outputs -/
