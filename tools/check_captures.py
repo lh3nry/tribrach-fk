@@ -1,7 +1,8 @@
 """Validate format goldens: everything in tests/<kind>/valid must pass and
 everything in tests/<kind>/invalid must fail, for captures, feedback reports,
 triage results, manifests, vectors, exchanges, version cases,
-evidence reports and owners files. Evidence reports and diffs named on the command line are checked too
+evidence reports, owners files, readiness specs and readiness assessments. Evidence
+reports, diffs and readiness assessments named on the command line are checked too
 (python tools/check_captures.py REPORT.json). Also checks the committed outputs of
 the feedback-sources and export-formats examples against their schemas."""
 
@@ -35,6 +36,8 @@ SCHEMAS = {
         "evidence.schema.json",
         "evidence-diff.schema.json",
         "owners.schema.json",
+        "readiness-spec.schema.json",
+        "readiness.schema.json",
     )
 }
 REGISTRY = Registry().with_resources(
@@ -60,6 +63,8 @@ VERSIONS = validator("versions.schema.json")
 EVIDENCE = validator("evidence.schema.json")
 EVIDENCE_DIFF = validator("evidence-diff.schema.json")
 OWNERS = validator("owners.schema.json")
+READINESS_SPEC = validator("readiness-spec.schema.json")
+READINESS = validator("readiness.schema.json")
 
 
 def problems(capture):
@@ -158,6 +163,56 @@ def evidence_problems(doc):
     return errs
 
 
+def readiness_spec_problems(doc):
+    errs = [e.message for e in READINESS_SPEC.iter_errors(doc)]
+    if errs:
+        return errs
+    ids = [o["id"] for o in doc["obligations"]]
+    return [f"obligation {i} appears twice" for i in sorted({i for i in ids if ids.count(i) > 1})]
+
+
+def readiness_problems(doc):
+    """tribrach.readiness.v1: the schema, and each obligation's level and
+    status, the verdict and the reasons follow from the claims listed
+    (Tribrach.Readiness.statusOf, verdictOf)."""
+    errs = [e.message for e in READINESS.iter_errors(doc)]
+    if errs:
+        return errs
+    order = EVIDENCE.schema["$defs"]["level"]["enum"]
+    open_ = []
+    for o in doc["obligations"]:
+        levels = [c["level"] for c in o["claims"]]
+        if o["missing"] or not levels:
+            level = "refuted" if "refuted" in levels else "unknown"
+        else:
+            level = min(levels, key=order.index)
+        if "refuted" in levels:
+            status = "blocked"
+        elif o["missing"] or not levels or order.index(level) < order.index(o["needs"]):
+            status = "unresolved"
+        elif "assumed" in levels:
+            status = "met-assuming"
+        else:
+            status = "met"
+        if o["level"] != level:
+            errs.append(f"obligation {o['id']} is at {o['level']} but its weakest claim is {level}")
+        if o["status"] != status:
+            errs.append(f"obligation {o['id']} is {o['status']} but its claims make it {status}")
+        if o["mandatory"] and status in ("blocked", "unresolved"):
+            open_.append(o["id"])
+    if open_:
+        verdict = "not-ready"
+    elif any(o["mandatory"] and o["status"] == "met-assuming" for o in doc["obligations"]):
+        verdict = "ready-assuming"
+    else:
+        verdict = "ready"
+    if doc["verdict"] != verdict:
+        errs.append(f"verdict {doc['verdict']} but the obligations make it {verdict}")
+    if [r.split(":")[0] for r in doc["reasons"]] != open_:
+        errs.append(f"reasons must name each open mandatory obligation, in order: {', '.join(open_) or 'none'}")
+    return errs
+
+
 def schema_only(v):
     return lambda doc: [e.message for e in v.iter_errors(doc)]
 
@@ -212,6 +267,12 @@ def check_exports():
          json.loads((ROOT / "tests" / "conformance" / "evidence.json").read_text())["owners"]["file"]),
         ("conformance/evidence.json diff with owners", schema_only(EVIDENCE_DIFF),
          json.loads((ROOT / "tests" / "conformance" / "evidence.json").read_text())["ownedDiff"]["expect"]),
+        *[(f"conformance/readiness.json spec {c['id']}", readiness_spec_problems, c["spec"])
+          for c in json.loads((ROOT / "tests" / "conformance" / "readiness.json").read_text())["cases"]],
+        *[(f"conformance/readiness.json report {c['id']}/{r['title']}", evidence_problems, r)
+          for c in json.loads((ROOT / "tests" / "conformance" / "readiness.json").read_text())["cases"] for r in c["reports"]],
+        *[(f"conformance/readiness.json assessment {c['id']}", readiness_problems, c["expect"])
+          for c in json.loads((ROOT / "tests" / "conformance" / "readiness.json").read_text())["cases"]],
         ("conformance/replay.json vectors", vectors_problems, json.loads((ROOT / "tests" / "conformance" / "replay.json").read_text())["vectors"]),
     ]
     for name, check, doc in docs:
@@ -233,9 +294,13 @@ def main():
     failed |= check_goldens("versions", versions_problems)
     failed |= check_goldens("evidence", evidence_problems)
     failed |= check_goldens("owners", schema_only(OWNERS))
+    failed |= check_goldens("readiness-specs", readiness_spec_problems)
+    failed |= check_goldens("readiness", readiness_problems)
     for path in sys.argv[1:]:
         doc = json.loads(pathlib.Path(path).read_text())
-        errs = (schema_only(EVIDENCE_DIFF) if doc.get("format") == "tribrach.evidence-diff.v1" else evidence_problems)(doc)
+        check = {"tribrach.evidence-diff.v1": schema_only(EVIDENCE_DIFF), "tribrach.readiness.v1": readiness_problems,
+                 "tribrach.readiness-spec.v1": readiness_spec_problems}.get(doc.get("format"), evidence_problems)
+        errs = check(doc)
         print(f"{'ok  ' if not errs else 'FAIL'} {path}{' (' + errs[0] + ')' if errs else ''}")
         failed |= bool(errs)
     failed |= check_outputs()

@@ -32,6 +32,26 @@ jobs:
         run: lake env lean tools/EvidenceChecks.lean
       - name: Evidence conformance cases match Tribrach.Evidence
         run: lake env lean --run tools/EvidenceCases.lean
+      - name: Readiness conformance cases match Tribrach.Readiness
+        run: lake env lean --run tools/ReadinessCases.lean
+      - name: A readiness assessment follows its schema and exits by verdict
+        run: |
+          lake build tribrach-ready
+          python - "$RUNNER_TEMP" <<'PY'
+          import json, pathlib, sys
+          out = pathlib.Path(sys.argv[1])
+          for c in json.loads(pathlib.Path("tests/conformance/readiness.json").read_text())["cases"]:
+              if c["id"] in ("ready", "refuted"):
+                  (out / f"{c['id']}.spec.json").write_text(json.dumps(c["spec"]))
+                  for i, r in enumerate(c["reports"]):
+                      (out / f"{c['id']}.{i}.json").write_text(json.dumps(r))
+          PY
+          lake exe tribrach-ready "$RUNNER_TEMP/ready.spec.json" "$RUNNER_TEMP"/ready.[0-9].json --json > "$RUNNER_TEMP/ready.out.json"
+          if lake exe tribrach-ready "$RUNNER_TEMP/refuted.spec.json" "$RUNNER_TEMP"/refuted.[0-9].json --json > "$RUNNER_TEMP/refuted.out.json"; then
+            echo "a refuted obligation must exit 1"; exit 1
+          fi
+          lake exe tribrach-ready "$RUNNER_TEMP/refuted.spec.json" "$RUNNER_TEMP"/refuted.[0-9].json >> "$GITHUB_STEP_SUMMARY" || true
+          python tools/check_captures.py "$RUNNER_TEMP/ready.out.json" "$RUNNER_TEMP/refuted.out.json"
       - name: Build examples
         run: |
           for d in examples/*/; do
