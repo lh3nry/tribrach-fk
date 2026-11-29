@@ -149,14 +149,35 @@ def realDate (s : String) : Bool :=
   | some y, some m, some d => 1 ≤ m && m ≤ 12 && 1 ≤ d && d ≤ daysInMonth y m
   | _, _, _ => false
 
+/-- For an instant (`…THH:MM:SS` then `Z` or an offset): the time in UTC
+still has a four-digit year. Only two days can fail: 0000-01-01 with a
+positive offset that reaches back into year -1, and 9999-12-31 with a
+negative offset that reaches into year 10000. -/
+def utcYearInRange (s : String) : Bool :=
+  if s.length ≤ 20 then true else
+  let field (start len : Nat) := (((s.drop start).take len).toString.toNat?).getD 0
+  let secs := field 11 2 * 3600 + field 14 2 * 60 + field 17 2
+  let off := field 20 2 * 3600 + field 23 2 * 60
+  let date := (field 0 4, field 5 2, field 8 2)
+  match s.toList[19]? with
+  | some '+' => date != (0, 1, 1) || off ≤ secs
+  | some '-' => date != (9999, 12, 31) || secs + off < 86400
+  | _ => true
+
 /-- The Lean side of each pattern: the tree, plus the calendar where the
-pattern asks for it. -/
-def check (p : Pat) (s : String) : Bool := p.tree.accepts s && (!p.calendar || realDate s)
+pattern asks for it (the day exists, and the UTC time stays within years
+0000 to 9999). -/
+def check (p : Pat) (s : String) : Bool :=
+  p.tree.accepts s && (!p.calendar || (realDate s && utcYearInRange s))
 
 #guard instant.check "2028-02-29T12:00:00Z" && instant.check "2000-02-29T00:00:00Z"
 #guard !instant.check "2026-02-29T12:00:00Z" && !instant.check "1900-02-29T00:00:00Z"
 #guard !instant.check "2026-02-30T00:00:00Z" && !instant.check "2026-04-31T00:00:00Z"
 #guard instant.check "2026-12-31T23:59:59Z" && dateTime.check "2026-02-30T00:00:00Z"
+#guard instant.check "0000-01-01T00:00:00Z" && instant.check "0000-01-01T01:00:00+01:00"
+#guard !instant.check "0000-01-01T00:00:00+01:00" && !instant.check "0000-01-01T00:59:59+01:00"
+#guard instant.check "9999-12-31T22:59:59-01:00" && !instant.check "9999-12-31T23:00:00-01:00"
+#guard instant.check "9999-12-31T23:59:59+01:00" && instant.check "0000-01-01T00:00:00-23:59"
 
 /-- Every pattern conformance covers. -/
 def all : List Pat :=

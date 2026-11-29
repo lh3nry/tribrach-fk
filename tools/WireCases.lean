@@ -177,6 +177,11 @@ def all : List Case :=
     ("day-00", "\"2026-11-00T00:00:00Z\""), ("month-end-west", "\"2026-04-30T23:30:00-08:00\""),
     ("year-one", "\"0001-01-01T00:00:00Z\""), ("year-9999", "\"9999-12-31T23:59:59Z\""),
     ("before-1970", "\"1969-12-31T23:59:59Z\""),
+    ("year-zero", "\"0000-01-01T00:00:00Z\""),
+    ("year-zero-east-inside", "\"0000-01-01T01:00:00+01:00\""),
+    ("year-zero-east-before", "\"0000-01-01T00:00:00+01:00\""),
+    ("year-9999-west-inside", "\"9999-12-31T22:59:59-01:00\""),
+    ("year-9999-west-after", "\"9999-12-31T23:30:00-01:00\""),
     ("fraction", "\"2026-11-26T19:29:22.5Z\""), ("lowercase", "\"2026-11-26t19:29:22z\""),
     ("hour-24", "\"2026-11-26T24:00:00Z\""), ("second-60", "\"2026-12-31T23:59:60Z\""),
     ("month-13", "\"2026-13-01T00:00:00Z\""), ("day-32", "\"2026-01-32T00:00:00Z\""),
@@ -216,7 +221,8 @@ def about : String :=
   "by the JSON equality of replay.json. Reading fails on text that isn't one JSON value " ++
   "(trailing data, a trailing comma, NaN) and on an object with a duplicated key. Whole numbers " ++
   "may be written 2.0 or 1e2 and are written back plainly; instants are written back in UTC, " ++
-  "and an instant whose day doesn't exist in its month (30 February, 29 February outside leap years) fails. " ++
+  "and an instant whose day doesn't exist in its month (30 February, 29 February outside leap years) fails, " ++
+  "as does one whose offset moves it outside years 0000 to 9999 in UTC. " ++
   "Whole numbers, as JSON numbers or decimal strings, are signed 64-bit: anything outside fails."
 
 def file : String :=

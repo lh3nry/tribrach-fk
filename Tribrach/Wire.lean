@@ -85,8 +85,9 @@ private def pad (width : Nat) (n : Int) : String :=
   let s := toString n.natAbs
   "".pushn '0' (width - s.length) ++ s
 
-/-- The first and last second `Codec.instant` writes: years 0001 to 9999. -/
-def instantMin : Int := daysFromCivil 1 1 1 * 86400
+/-- The first and last second `Codec.instant` reads and writes: years 0000
+to 9999 in UTC. `Pat.instant` refuses an offset that would leave them. -/
+def instantMin : Int := daysFromCivil 0 1 1 * 86400
 def instantMax : Int := daysFromCivil 9999 12 31 * 86400 + 86399
 
 /-- RFC 3339 in UTC, to the second: `2026-11-26T19:30:00Z`. -/
@@ -421,10 +422,14 @@ section Checks
 #guard parseInstant? "2026-02-30T00:00:00Z" == none
 #guard parseInstant? "2028-02-29T00:00:00Z" == some 1835395200
 #guard parseInstant? "2026-11-26T19:29:22.5Z" == none
-#guard formatInstant instantMin == "0001-01-01T00:00:00Z"
+#guard formatInstant instantMin == "0000-01-01T00:00:00Z"
+#guard parseInstant? "0000-01-01T00:00:00+01:00" == none
+#guard parseInstant? "9999-12-31T23:30:00-01:00" == none
+#guard parseInstant? "0000-01-01T01:00:00+01:00" == some instantMin
+#guard parseInstant? "9999-12-31T22:59:59-01:00" == some instantMax
 #guard formatInstant instantMax == "9999-12-31T23:59:59Z"
 #guard formatInstant (-1) == "1969-12-31T23:59:59Z"
--- Every 997,331 seconds from year 1 to 9999 (about 316,000 instants).
+-- Every 997,331 seconds from year 0 to 9999 (about 316,000 instants).
 #guard (List.range ((instantMax - instantMin).toNat / 997331 + 1)).all fun i =>
   let t := instantMin + 997331 * i
   parseInstant? (formatInstant t) == some t

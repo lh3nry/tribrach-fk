@@ -5,7 +5,7 @@
 #  2. the Lean checker agrees with the pattern conformance cases and with
 #     the capture goldens;
 #  3. the Lean checker, the reference tree matcher (tools/conformance.py)
-#     and the exported regexes (plus the calendar check, where a pattern
+#     and the exported regexes (plus the calendar and UTC year checks, where a pattern
 #     asks for it) agree on many generated strings near the
 #     conformance cases.
 set -e
@@ -54,7 +54,7 @@ lake env lean --run Check.lean fuzz "$tmp/in.json" "$tmp/out.json"
 python3 - "$tmp" <<'PY'
 import json, re, sys
 sys.path.insert(0, "../../tools")
-from conformance import pattern_matches, real_date
+from conformance import pattern_matches, calendar_ok
 tmp = sys.argv[1]
 all_cases = json.load(open("../../tests/conformance/patterns.json"))["cases"]
 cases = {c["name"]: c["regex"] for c in all_cases}
@@ -65,7 +65,7 @@ bad = 0
 for name, strs in samples.items():
     rx = re.compile(cases[name][:-1] + r"\Z")  # ECMA $: only at the very end
     for s, got in zip(strs, lean[name]):
-        want = rx.search(s) is not None and (not byname[name].get("calendar") or real_date(s))
+        want = rx.search(s) is not None and (not byname[name].get("calendar") or calendar_ok(s))
         if want != got:
             bad += 1
             print(f"FAIL {name}: Lean says {got} for {s!r}")

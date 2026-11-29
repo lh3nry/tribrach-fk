@@ -214,7 +214,7 @@ namespace Table
 /-- The seconds an instant column holds: every instant whose UTC form has a
 four-digit year, 0000-01-01T00:00:00Z to 9999-12-31T23:59:59Z, which is
 exactly the range whose written form `Ty.check` accepts. -/
-def instantMin : Int := Wire.daysFromCivil 0 1 1 * 86400
+def instantMin : Int := Wire.instantMin
 def instantMax : Int := Wire.instantMax
 
 /-- A column and its checks from one object field. -/
