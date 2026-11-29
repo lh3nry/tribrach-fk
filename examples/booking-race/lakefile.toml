@@ -1,0 +1,13 @@
+name = "booking-race"
+defaultTargets = ["Booking", "cards"]
+
+[[require]]
+name = "tribrach"
+path = "../.."
+
+[[lean_lib]]
+name = "Booking"
+
+[[lean_exe]]
+name = "cards"
+root = "Main"
