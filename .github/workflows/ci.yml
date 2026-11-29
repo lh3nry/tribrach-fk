@@ -45,7 +45,7 @@ jobs:
         run: |
           cd examples/booking-race
           lake exe report --json --tool ci=github-actions > "$RUNNER_TEMP/evidence.json"
-          lake exe report diff "$RUNNER_TEMP/evidence.json" "$RUNNER_TEMP/evidence.json" --json --fail-on weaker,refuted > "$RUNNER_TEMP/diff.json"
+          lake exe report diff "$RUNNER_TEMP/evidence.json" "$RUNNER_TEMP/evidence.json" --json --fail-on weaker,refuted --owners ../../tests/owners/valid/layered.json > "$RUNNER_TEMP/diff.json"
           lake exe report diff "$RUNNER_TEMP/evidence.json" "$RUNNER_TEMP/evidence.json"
           cd ../..
           python tools/check_captures.py "$RUNNER_TEMP/evidence.json" "$RUNNER_TEMP/diff.json"

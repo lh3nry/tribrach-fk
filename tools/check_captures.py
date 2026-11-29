@@ -1,7 +1,7 @@
 """Validate format goldens: everything in tests/<kind>/valid must pass and
 everything in tests/<kind>/invalid must fail, for captures, feedback reports,
-triage results, manifests, vectors, exchanges, version cases and
-evidence reports. Evidence reports and diffs named on the command line are checked too
+triage results, manifests, vectors, exchanges, version cases,
+evidence reports and owners files. Evidence reports and diffs named on the command line are checked too
 (python tools/check_captures.py REPORT.json). Also checks the committed outputs of
 the feedback-sources and export-formats examples against their schemas."""
 
@@ -34,6 +34,7 @@ SCHEMAS = {
         "versions.schema.json",
         "evidence.schema.json",
         "evidence-diff.schema.json",
+        "owners.schema.json",
     )
 }
 REGISTRY = Registry().with_resources(
@@ -58,6 +59,7 @@ EXCHANGES = validator("exchanges.schema.json")
 VERSIONS = validator("versions.schema.json")
 EVIDENCE = validator("evidence.schema.json")
 EVIDENCE_DIFF = validator("evidence-diff.schema.json")
+OWNERS = validator("owners.schema.json")
 
 
 def problems(capture):
@@ -206,6 +208,10 @@ def check_exports():
           for c in json.loads((ROOT / "tests" / "conformance" / "evidence.json").read_text())["reports"]],
         *[(f"conformance/evidence.json diff {c['id']}", schema_only(EVIDENCE_DIFF), c["expect"])
           for c in json.loads((ROOT / "tests" / "conformance" / "evidence.json").read_text())["diffs"]],
+        ("conformance/evidence.json owners file", schema_only(OWNERS),
+         json.loads((ROOT / "tests" / "conformance" / "evidence.json").read_text())["owners"]["file"]),
+        ("conformance/evidence.json diff with owners", schema_only(EVIDENCE_DIFF),
+         json.loads((ROOT / "tests" / "conformance" / "evidence.json").read_text())["ownedDiff"]["expect"]),
         ("conformance/replay.json vectors", vectors_problems, json.loads((ROOT / "tests" / "conformance" / "replay.json").read_text())["vectors"]),
     ]
     for name, check, doc in docs:
@@ -226,6 +232,7 @@ def main():
     failed |= check_goldens("exchanges", exchanges_problems)
     failed |= check_goldens("versions", versions_problems)
     failed |= check_goldens("evidence", evidence_problems)
+    failed |= check_goldens("owners", schema_only(OWNERS))
     for path in sys.argv[1:]:
         doc = json.loads(pathlib.Path(path).read_text())
         errs = (schema_only(EVIDENCE_DIFF) if doc.get("format") == "tribrach.evidence-diff.v1" else evidence_problems)(doc)

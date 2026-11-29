@@ -305,7 +305,15 @@ with its base branch's (`Evidence.diff`, `tribrach.evidence-diff.v1` with
 contract's revision or stamp changed), `removed` or `added`.
 `diff_reports_weaker` proves that every shared claim that got weaker has an
 entry saying so. `--fail-on weaker,refuted` makes it exit 1, so CI decides
-what blocks. Example: `examples/booking-race` (`lake exe report`,
+what blocks.
+
+An owners file (`tribrach.owners.v1`, `schema/owners.schema.json`) says who
+owns which contracts: each rule matches a contract id, a prefix ending in
+`*`, or `*` for everything, and the last match wins (`ownersOf_last`). With
+`--owners FILE` the diff names each entry's owners and lists in `approvals`
+the owners of every claim that got weaker, was refuted or removed, or whose
+contract was revised. Core only says who owns what; requiring their approval
+is the host's job. Example: `examples/booking-race` (`lake exe report`,
 [REPORT.md](../examples/booking-race/REPORT.md)). The migration readiness
 report (#35) is planned as sections of this format.
 ## Tables and store adapters

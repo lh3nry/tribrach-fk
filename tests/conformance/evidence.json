@@ -170,6 +170,115 @@
    "id": "provenance",
    "expect": {"level": "checked", "keys": ["Rules/Seats"], "duplicates": []},
    "about": "what produced a printed report"}],
+ "owners":
+ {"lookups":
+  [{"owners": ["maintainers"], "contract": null},
+   {"owners": ["parking-team", "payments-team"], "contract": "meters.start"},
+   {"owners": ["parking-team"], "contract": "meters.stop"},
+   {"owners": ["maintainers"], "contract": "meters"},
+   {"owners": ["site-team"], "contract": "gate"},
+   {"owners": ["maintainers"], "contract": "gates"},
+   {"owners": ["maintainers"], "contract": "zones.open"}],
+  "file":
+  {"rules":
+   [{"owners": ["maintainers"], "match": "*"},
+    {"owners": ["parking-team"], "match": "meters.*"},
+    {"owners": ["parking-team", "payments-team"], "match": "meters.start"},
+    {"owners": ["site-team"], "match": "gate"}],
+   "format": "tribrach.owners.v1"}},
+ "ownedDiff":
+ {"head":
+  {"title": "Change",
+   "sections":
+   [{"name": "Rules",
+     "claims":
+     [{"subject": "Seats",
+       "statement": "At most two seats are taken.",
+       "source": "rule cards",
+       "scope": "12 situations, up to 3 actions",
+       "level": "proved"},
+      {"subject": "Tickets",
+       "statement": "Every ticket has a seat.",
+       "source": "vectors (40 cases)",
+       "level": "assumed"}]},
+    {"name": "Compatibility",
+     "claims":
+     [{"subject": "meters.start",
+       "statement":
+       "revision 3 of meters.start keeps compatibility with revision 2",
+       "stamp": "fedcba9876543210",
+       "source": "theorem `v2_serves_v1`",
+       "revision": 3,
+       "level": "proved",
+       "contract": "meters.start"}]}],
+   "level": "assumed",
+   "format": "tribrach.evidence.v1"},
+  "expect":
+  {"head": {"title": "Change", "level": "assumed"},
+   "format": "tribrach.evidence-diff.v1",
+   "entries":
+   [{"owners": ["maintainers"],
+     "key": "Rules/Seats",
+     "head": {"statement": "At most two seats are taken.", "level": "proved"},
+     "changes": ["stronger"],
+     "base": {"statement": "At most two seats are taken.", "level": "checked"}},
+    {"owners": ["maintainers"],
+     "key": "Rules/Tickets",
+     "head": {"statement": "Every ticket has a seat.", "level": "assumed"},
+     "changes": ["weaker"],
+     "base": {"statement": "Every ticket has a seat.", "level": "tested"}},
+    {"owners": ["parking-team", "payments-team"],
+     "key": "contract:meters.start",
+     "head":
+     {"statement":
+      "revision 3 of meters.start keeps compatibility with revision 2",
+      "stamp": "fedcba9876543210",
+      "revision": 3,
+      "level": "proved"},
+     "changes": ["revised"],
+     "base":
+     {"statement":
+      "revision 2 of meters.start keeps compatibility with revision 1",
+      "stamp": "0123456789abcdef",
+      "revision": 2,
+      "level": "proved"}}],
+   "counts":
+   {"weaker": 1,
+    "stronger": 1,
+    "revised": 1,
+    "removed": 0,
+    "refuted": 0,
+    "added": 0},
+   "base": {"title": "Change", "level": "tested"},
+   "approvals": ["maintainers", "parking-team", "payments-team"]},
+  "base":
+  {"title": "Change",
+   "sections":
+   [{"name": "Rules",
+     "claims":
+     [{"subject": "Seats",
+       "statement": "At most two seats are taken.",
+       "source": "rule cards",
+       "scope": "12 situations, up to 3 actions",
+       "level": "checked"},
+      {"subject": "Tickets",
+       "statement": "Every ticket has a seat.",
+       "source": "vectors (40 cases)",
+       "level": "tested"}]},
+    {"name": "Compatibility",
+     "claims":
+     [{"subject": "meters.start",
+       "statement":
+       "revision 2 of meters.start keeps compatibility with revision 1",
+       "stamp": "0123456789abcdef",
+       "source": "theorem `v2_serves_v1`",
+       "revision": 2,
+       "level": "proved",
+       "contract": "meters.start"}]}],
+   "level": "tested",
+   "format": "tribrach.evidence.v1"},
+  "about":
+  "a diff with the owners file above: each entry names its owners, and approvals lists who is asked for weaker, refuted, removed or revised claims, sorted"},
  "levels":
  ["refuted", "unknown", "assumed", "observed", "tested", "checked", "proved"],
  "format": "tribrach.conformance.evidence.v1",
@@ -684,4 +793,4 @@
    "best": "proved",
    "all": "tested"}],
  "about":
- "How evidence combines and how claims are keyed, and how two reports compare. combine: Level.best (a refutation wins, else the strongest piece; unknown with none) and Level.all (the weakest; proved with none). reports: tribrach.evidence.v1 documents with the overall level (Level.all of the claims), each claim's key in order (contract:<id>, else <section>/<subject>) and the keys used more than once. diffs: base and head reports and their tribrach.evidence-diff.v1 (claims matched by key; refuted when newly refuted, else weaker or stronger by level; revised when the revision or stamp changed; removed, added; unchanged claims left out; base order, then new claims). Written by tools/EvidenceCases.lean."}
+ "How evidence combines and how claims are keyed, and how two reports compare. combine: Level.best (a refutation wins, else the strongest piece; unknown with none) and Level.all (the weakest; proved with none). reports: tribrach.evidence.v1 documents with the overall level (Level.all of the claims), each claim's key in order (contract:<id>, else <section>/<subject>) and the keys used more than once. diffs: base and head reports and their tribrach.evidence-diff.v1 (claims matched by key; refuted when newly refuted, else weaker or stronger by level; revised when the revision or stamp changed; removed, added; unchanged claims left out; base order, then new claims). owners: a tribrach.owners.v1 file (match an exact contract id, a prefix ending in *, or * for every claim including those without a contract; the last matching rule wins) and lookups; ownedDiff: a diff with those owners. Written by tools/EvidenceCases.lean."}
