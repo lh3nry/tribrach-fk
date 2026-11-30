@@ -5,7 +5,7 @@ Every instrument runs these cases for each format version it declares in its
 `python tools/conformance.py` is the reference implementation and runs in
 core CI, so the cases stay consistent with each other. `patterns.json` trees
 and all of `wire.json` and `tables.json` are written by Lean (`Pat.tree`,
-`tools/WireCases.lean`, `tools/TableCases.lean`), and CI fails if the committed files differ.
+`tools/WireCases.lean`, `tools/TableCases.lean`, `tools/StorePlanCases.lean`), and CI fails if the committed files differ.
 
 | File | Checks |
 | --- | --- |
@@ -16,6 +16,7 @@ and all of `wire.json` and `tables.json` are written by Lean (`Pat.tree`,
 | `wire.json` | Wire primitives: a JSON Schema as core exports it, an input as JSON text, and the JSON a codec writes back after reading it, or `error`. Covers whole numbers written `2.0` or `1e2`, string lengths in code points, decimal strings, instants at any offset written back in UTC, closed objects, absent versus `null`, tagged unions, duplicate keys and malformed text |
 | `tables.json` | Store adapters: neutral table descriptions (columns, named checks, keys, foreign keys with delete rules), the named `versions` a migration moves to, and cases of inserts, deletes and migrations, each with the rows that result or the step refused and why (`check` with the check's id, `primary-key`, `unique`, `foreign-key`, `restrict`, `unknown-column`, `unknown-table`, `unknown-version`). A migrate step keeps the kept columns, drops dropped tables, and must pass every new check and key as if each row were inserted again. A check the store can't enforce (by the adapter's declared `capabilities`) is enforced by the app's decoders, with the same outcome |
 | `evidence.json` | Reports: how evidence combines (`best`: a refutation wins, else the strongest piece; `all`: the weakest) and `tribrach.evidence.v1` reports with their overall level, each claim's key (`contract:<id>`, else `<section>/<subject>`) and keys used twice (`TR0601` in core). Reports validate against `schema/evidence.schema.json`. `diffs`: base and head reports with their `tribrach.evidence-diff.v1` (`schema/evidence-diff.schema.json`). `owners`: a `tribrach.owners.v1` file (last matching rule wins) with lookups, and `ownedDiff`, a diff naming owners and approvals |
+| `store-plan.json` | Store runners: a `tribrach.store-plan.v1` plan (sessions, statements, expected outcomes: `ok`, a refusal with the store's code and constraint, `blocks` within a time, rows, a value; probes `locks`, `rewrite`, `invalidIndexes`) and `tribrach.store-run.v1` runs, each with the outcome per case (`ok`, `differs` at a step, `error`, a case not run is `error` at step 0) and the evidence claim (`refuted` if any case differs, `tested` if all agree, else `unknown`). Plans validate against `schema/store-plan.schema.json`, runs against `schema/store-run.schema.json` |
 
 Outcome names are shared; diagnostic codes are each instrument's own
 (`TRG…` for Go, `TRS…` for Swift). Whatever the code, each diagnostic
