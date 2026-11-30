@@ -64,12 +64,14 @@
       "reason": "check",
       "on": "any",
       "lookup": true,
+      "kind": "check",
       "code": "23514"
     },
     {
       "reason": "check",
       "on": "any",
       "lookup": true,
+      "kind": "notNull",
       "code": "23502"
     },
     {

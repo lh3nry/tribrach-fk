@@ -346,6 +346,16 @@
           },
           "lookup": {
             "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "notNull",
+              "primaryKey",
+              "unique",
+              "foreignKey",
+              "check"
+            ],
+            "description": "The kind of constraint the code is for, when the store reports kinds with different codes."
           }
         }
       }

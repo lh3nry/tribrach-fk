@@ -64,8 +64,8 @@ def tables : List Table := match build with | .ok ts => ts | .error _ => []
 /-! ## Neutral dialects -/
 
 def errors : List ErrorMap := [
-  { code := "23514", reason := "check" },
-  { code := "23502", reason := "check" },
+  { code := "23514", reason := "check", kind := some "check" },
+  { code := "23502", reason := "check", kind := some "notNull" },
   { code := "23505", reason := "primary-key" },
   { code := "23505", reason := "unique" },
   { code := "23503", on := "insert", reason := "foreign-key" },
@@ -142,6 +142,7 @@ def rendered : Rendered := match full.render tables with | .ok r => r | .error _
 
 def refusalCases : List (String × String × String × String × String) := [
   ("check", "a check constraint", "insert", "23514", "items_c4"),
+  ("check-code-for-not-null", "the check code naming a not-null failure: no refusal, since the code is for checks", "insert", "23514", "items.name"),
   ("not-null", "a not-null failure, named by column", "insert", "23502", "items.name"),
   ("primary-key", "the primary key", "insert", "23505", "orders_pkey"),
   ("unique", "a unique key", "insert", "23505", "orders_u1"),
@@ -186,7 +187,7 @@ def file : Json := Json.mkObj [
 -- The renderer refuses what it must and reads refusals back.
 #guard (renderCases.map fun (_, _, d, ts) => (d.render ts).toBool) == [true, true, false, false]
 #guard (refusalCases.map fun (_, _, op, code, name) => (full.refusal rendered op code name).map (·.reason)) ==
-  [some "check", some "check", some "primary-key", some "unique", some "foreign-key", some "restrict", none,
+  [some "check", none, some "check", some "primary-key", some "unique", some "foreign-key", some "restrict", none,
    some "unknown-table", none, none]
 -- Dialects read back.
 #guard [full, plain, broken].all fun d => (StoreDialect.fromJson? d.toJson).toOption == some d

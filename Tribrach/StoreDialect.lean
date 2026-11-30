@@ -138,12 +138,16 @@ structure CheckSql where
 /-- A code the store reports, and the core refusal reason it means for an
 operation (`insert`, `delete`, `any`). With `lookup`, the store also names
 the constraint and the detail comes from the rendered names; without it,
-the detail is the name the store gave (an unknown table or column). -/
+the detail is the name the store gave (an unknown table or column). `kind`,
+when given, is the kind of constraint the code is for (`notNull`,
+`primaryKey`, `unique`, `foreignKey`, `check`), for stores that report a
+not-null failure and a check failure with different codes. -/
 structure ErrorMap where
   code : String
   on : String := "any"
   reason : String
   lookup : Bool := true
+  kind : Option String := none
   deriving ToJson, FromJson, Repr, BEq
 
 /-- Query text for each run-plan probe. -/
@@ -227,6 +231,8 @@ structure Named where
   name : String
   table : String
   refusals : List Refusal
+  /-- `notNull`, `primaryKey`, `unique`, `foreignKey` or `check`. -/
+  kind : String
   deriving Repr, BEq
 
 /-- What `render` gives: one statement per table, the names, and the ids of
@@ -305,27 +311,27 @@ def renderTable (d : StoreDialect) (t : Table) : Except String (String × List N
   let mut names : List Named := []
   for c in notNull do
     names := names ++ [⟨fill d.naming.notNull [("table", t.name), ("column", c)], t.name,
-      [⟨"check", Check.id t.name (.notNull c)⟩]⟩]
+      [⟨"check", Check.id t.name (.notNull c)⟩], "notNull"⟩]
   if !t.primaryKey.isEmpty then
     let n ← d.nameOf d.naming.primaryKey [("table", t.name)]
     items := items ++ [fill tmpl.primaryKey [("name", q n), ("columns", cols t.primaryKey)]]
-    names := names ++ [⟨n, t.name, [⟨"primary-key", ",".intercalate t.primaryKey⟩]⟩]
+    names := names ++ [⟨n, t.name, [⟨"primary-key", ",".intercalate t.primaryKey⟩], "primaryKey"⟩]
   for (u, i) in t.unique.zipIdx 1 do
     let n ← d.nameOf d.naming.unique [("table", t.name), ("n", toString i)]
     items := items ++ [fill tmpl.unique [("name", q n), ("columns", cols u)]]
-    names := names ++ [⟨n, t.name, [⟨"unique", ",".intercalate u⟩]⟩]
+    names := names ++ [⟨n, t.name, [⟨"unique", ",".intercalate u⟩], "unique"⟩]
   for (fk, i) in t.foreignKeys.zipIdx 1 do
     let n ← d.nameOf d.naming.foreignKey [("table", t.name), ("n", toString i)]
     let key := ",".intercalate fk.cols
     items := items ++ [fill tmpl.foreignKey [("name", q n), ("columns", cols fk.cols), ("refTable", q fk.table),
       ("refColumns", cols fk.refCols), ("onDelete", ← d.onDeleteOf fk.onDelete)]]
     names := names ++ [⟨n, t.name, ⟨"foreign-key", s!"{key}->{fk.table}"⟩ ::
-      (if fk.onDelete == .restrict then [⟨"restrict", s!"{t.name}.{key}->{fk.table}"⟩] else [])⟩]
+      (if fk.onDelete == .restrict then [⟨"restrict", s!"{t.name}.{key}->{fk.table}"⟩] else []), "foreignKey"⟩]
   let checks := store.filter fun | .notNull _ => false | _ => true
   for (c, i) in checks.zipIdx 1 do
     let n ← d.nameOf d.naming.check [("table", t.name), ("n", toString i)]
     items := items ++ [fill tmpl.check [("name", q n), ("expr", ← d.checkExpr c)]]
-    names := names ++ [⟨n, t.name, [⟨"check", c.id t.name⟩]⟩]
+    names := names ++ [⟨n, t.name, [⟨"check", c.id t.name⟩], "check"⟩]
   return (fill tmpl.createTable [("table", q t.name), ("items", tmpl.itemSep.intercalate items)],
     names, app.map (Check.id t.name))
 
@@ -344,7 +350,8 @@ def refusal (d : StoreDialect) (r : Rendered) (op code name : String) : Option R
   let named := r.names.find? (·.name == name)
   (d.errors.filter fun e => e.code == code && (e.on == "any" || e.on == op)).firstM fun e =>
     if !e.lookup then some ⟨e.reason, name⟩
-    else named.bind fun n => n.refusals.find? (·.reason == e.reason)
+    else named.bind fun n =>
+      if e.kind.all (· == n.kind) then n.refusals.find? (·.reason == e.reason) else none
 
 /-! ## Issues -/
 
@@ -404,7 +411,7 @@ def Rendered.toJson (r : Rendered) : Json :=
   Json.mkObj [
     ("setup", Json.arr (r.setup.map Json.str).toArray),
     ("names", Json.arr (r.names.map (fun n => Json.mkObj [("name", Json.str n.name), ("table", Json.str n.table),
-      ("refusals", Json.arr (n.refusals.map refusalJson).toArray)])).toArray),
+      ("refusals", Json.arr (n.refusals.map refusalJson).toArray), ("kind", Json.str n.kind)])).toArray),
     ("app", Json.arr (r.app.map Json.str).toArray)]
 
 end StoreDialect

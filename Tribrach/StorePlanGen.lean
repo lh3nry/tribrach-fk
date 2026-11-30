@@ -28,14 +28,17 @@ open Lean Table
 open StorePlan (Action Expect ClaimSpec Plan)
 
 /-- The code and constraint a store reports for a core refusal: the first
-error mapping for the refusal's reason and operation, and the rendered
-constraint that stands for it. Reasons the dialect reads without a lookup
-(an unknown table or column) have no constraint. -/
+error mapping for the refusal's reason and operation (and the constraint's
+kind, when the mapping gives one), and the rendered constraint that stands
+for it. For reasons the dialect reads without a lookup (an unknown table or
+column), the store names the table or column itself. -/
 def reportFor (d : StoreDialect) (r : Rendered) (op : String) (ref : Refusal) :
     Option (String × Option String) := do
-  let e ← d.errors.find? fun e => e.reason == ref.reason && (e.on == "any" || e.on == op)
-  if !e.lookup then return (e.code, none)
-  let n ← r.names.find? (·.refusals.contains ref)
+  let named := r.names.find? (·.refusals.contains ref)
+  let e ← d.errors.find? fun e => e.reason == ref.reason && (e.on == "any" || e.on == op) &&
+    (!e.lookup || named.any fun n => e.kind.all (· == n.kind))
+  if !e.lookup then return (e.code, some ref.detail)
+  let n ← named
   return (e.code, some n.name)
 
 def param (d : StoreDialect) (n : Nat) : String := fill d.templates.param [("n", toString n)]

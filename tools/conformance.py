@@ -720,16 +720,16 @@ def render_table(d, t):
     items = [fill(tm["column"], {"column": q(c["name"]), "type": d["types"][c["kind"]],
                                  "notNull": tm["notNull"] if c["name"] in not_null else ""}) for c in t["columns"]]
     names = [{"name": fill(nm["notNull"], {"table": t["name"], "column": c}), "table": t["name"],
-              "refusals": [{"reason": "check", "detail": f"{t['name']}.{c}.notNull"}]} for c in not_null]
-    named = lambda n, rs: names.append({"name": n, "table": t["name"], "refusals": rs})
+              "refusals": [{"reason": "check", "detail": f"{t['name']}.{c}.notNull"}], "kind": "notNull"} for c in not_null]
+    named = lambda n, rs, kind: names.append({"name": n, "table": t["name"], "refusals": rs, "kind": kind})
     if t["primaryKey"]:
         n = name_of(d, nm["primaryKey"], {"table": t["name"]})
         items.append(fill(tm["primaryKey"], {"name": q(n), "columns": cols(t["primaryKey"])}))
-        named(n, [{"reason": "primary-key", "detail": ",".join(t["primaryKey"])}])
+        named(n, [{"reason": "primary-key", "detail": ",".join(t["primaryKey"])}], "primaryKey")
     for i, u in enumerate(t["unique"], 1):
         n = name_of(d, nm["unique"], {"table": t["name"], "n": str(i)})
         items.append(fill(tm["unique"], {"name": q(n), "columns": cols(u)}))
-        named(n, [{"reason": "unique", "detail": ",".join(u)}])
+        named(n, [{"reason": "unique", "detail": ",".join(u)}], "unique")
     for i, fk in enumerate(t["foreignKeys"], 1):
         n = name_of(d, nm["foreignKey"], {"table": t["name"], "n": str(i)})
         rule = fk["onDelete"]
@@ -738,11 +738,11 @@ def render_table(d, t):
                                              "refColumns": cols(fk["refColumns"]), "onDelete": od}))
         k = ",".join(fk["columns"])
         named(n, [{"reason": "foreign-key", "detail": f"{k}->{fk['table']}"}] +
-              ([{"reason": "restrict", "detail": f"{t['name']}.{k}->{fk['table']}"}] if rule == "restrict" else []))
+              ([{"reason": "restrict", "detail": f"{t['name']}.{k}->{fk['table']}"}] if rule == "restrict" else []), "foreignKey")
     for i, c in enumerate([c for c in store if c["kind"] != "notNull"], 1):
         n = name_of(d, nm["check"], {"table": t["name"], "n": str(i)})
         items.append(fill(tm["check"], {"name": q(n), "expr": check_expr(d, c)}))
-        named(n, [{"reason": "check", "detail": c["id"]}])
+        named(n, [{"reason": "check", "detail": c["id"]}], "check")
     return fill(tm["createTable"], {"table": q(t["name"]), "items": tm["itemSep"].join(items)}), names, app
 
 
@@ -761,6 +761,8 @@ def dialect_refusal(d, rendered, op, code, name):
             continue
         if not e.get("lookup", True):
             return {"reason": e["reason"], "detail": name}
+        if named and "kind" in e and e["kind"] != named["kind"]:
+            continue
         r = next((r for r in (named or {}).get("refusals", []) if r["reason"] == e["reason"]), None)
         if r:
             return r
