@@ -1,7 +1,7 @@
 """Validate format goldens: everything in tests/<kind>/valid must pass and
 everything in tests/<kind>/invalid must fail, for captures, feedback reports,
 triage results, manifests, vectors, exchanges, version cases,
-evidence reports and owners files. Evidence reports and diffs named on the command line are checked too
+evidence reports, owners files, store plans and store runs. Evidence reports and diffs named on the command line are checked too
 (python tools/check_captures.py REPORT.json). Also checks the committed outputs of
 the feedback-sources and export-formats examples against their schemas."""
 
@@ -35,6 +35,8 @@ SCHEMAS = {
         "evidence.schema.json",
         "evidence-diff.schema.json",
         "owners.schema.json",
+        "store-plan.schema.json",
+        "store-run.schema.json",
     )
 }
 REGISTRY = Registry().with_resources(
@@ -60,6 +62,8 @@ VERSIONS = validator("versions.schema.json")
 EVIDENCE = validator("evidence.schema.json")
 EVIDENCE_DIFF = validator("evidence-diff.schema.json")
 OWNERS = validator("owners.schema.json")
+STORE_PLAN = validator("store-plan.schema.json")
+STORE_RUN = validator("store-run.schema.json")
 
 
 def problems(capture):
@@ -158,6 +162,19 @@ def evidence_problems(doc):
     return errs
 
 
+def store_plan_problems(doc):
+    errs = [e.message for e in STORE_PLAN.iter_errors(doc)]
+    if errs:
+        return errs
+    ids = [c["id"] for c in doc["cases"]]
+    errs += [f"case {i} appears twice" for i in sorted({i for i in ids if ids.count(i) > 1})]
+    for c in doc["cases"]:
+        for n, step in enumerate(c["steps"], 1):
+            if step["session"] not in c["sessions"]:
+                errs.append(f"case {c['id']} step {n} runs on unknown session {step['session']}")
+    return errs
+
+
 def schema_only(v):
     return lambda doc: [e.message for e in v.iter_errors(doc)]
 
@@ -215,6 +232,13 @@ def check_exports():
          json.loads((ROOT / "tests" / "conformance" / "evidence.json").read_text())["owners"]["file"]),
         ("conformance/evidence.json diff with owners", schema_only(EVIDENCE_DIFF),
          json.loads((ROOT / "tests" / "conformance" / "evidence.json").read_text())["ownedDiff"]["expect"]),
+        ("conformance/store-plan.json plan", store_plan_problems,
+         json.loads((ROOT / "tests" / "conformance" / "store-plan.json").read_text())["plan"]),
+        *[(f"conformance/store-plan.json run {c['id']}", schema_only(STORE_RUN), c["run"])
+          for c in json.loads((ROOT / "tests" / "conformance" / "store-plan.json").read_text())["runs"]],
+        *[(f"conformance/store-plan.json claim {c['id']}", lambda d: [e.message for e in EVIDENCE.iter_errors(d)],
+           {"format": "tribrach.evidence.v1", "title": "t", "level": c["claim"]["level"], "sections": [{"name": "s", "claims": [c["claim"]]}]})
+          for c in json.loads((ROOT / "tests" / "conformance" / "store-plan.json").read_text())["runs"]],
         ("conformance/replay.json vectors", vectors_problems, json.loads((ROOT / "tests" / "conformance" / "replay.json").read_text())["vectors"]),
     ]
     for name, check, doc in docs:
@@ -236,6 +260,8 @@ def main():
     failed |= check_goldens("versions", versions_problems)
     failed |= check_goldens("evidence", evidence_problems)
     failed |= check_goldens("owners", schema_only(OWNERS))
+    failed |= check_goldens("store-plans", store_plan_problems)
+    failed |= check_goldens("store-runs", schema_only(STORE_RUN))
     for path in sys.argv[1:]:
         doc = json.loads(pathlib.Path(path).read_text())
         errs = (schema_only(EVIDENCE_DIFF) if doc.get("format") == "tribrach.evidence-diff.v1" else evidence_problems)(doc)
