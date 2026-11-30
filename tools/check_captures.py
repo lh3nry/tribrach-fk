@@ -37,6 +37,7 @@ SCHEMAS = {
         "evidence.schema.json",
         "evidence-diff.schema.json",
         "owners.schema.json",
+        "store-facets.schema.json",
         "store-plan.schema.json",
         "store-run.schema.json",
         "store-dialect.schema.json",
@@ -67,6 +68,7 @@ VERSIONS = validator("versions.schema.json")
 EVIDENCE = validator("evidence.schema.json")
 EVIDENCE_DIFF = validator("evidence-diff.schema.json")
 OWNERS = validator("owners.schema.json")
+STORE_FACETS = validator("store-facets.schema.json")
 STORE_PLAN = validator("store-plan.schema.json")
 STORE_RUN = validator("store-run.schema.json")
 STORE_DIALECT = validator("store-dialect.schema.json")
@@ -168,6 +170,14 @@ def evidence_problems(doc):
     for k in sorted({k for k in keys if keys.count(k) > 1}):
         errs.append(f"TR0601 two claims share the key {k}")
     return errs
+
+
+def store_facets_problems(doc):
+    errs = [e.message for e in STORE_FACETS.iter_errors(doc)]
+    if errs:
+        return errs
+    from conformance import facet_issues
+    return facet_issues(doc)
 
 
 def store_plan_problems(doc):
@@ -298,6 +308,11 @@ def check_exports():
          json.loads((ROOT / "tests" / "conformance" / "evidence.json").read_text())["owners"]["file"]),
         ("conformance/evidence.json diff with owners", schema_only(EVIDENCE_DIFF),
          json.loads((ROOT / "tests" / "conformance" / "evidence.json").read_text())["ownedDiff"]["expect"]),
+        ("conformance/store-facets.json facets", store_facets_problems,
+         json.loads((ROOT / "tests" / "conformance" / "store-facets.json").read_text())["facets"]),
+        *[(f"conformance/store-facets.json import {c['id']} report", evidence_problems, c["expect"]["report"])
+          for c in json.loads((ROOT / "tests" / "conformance" / "store-facets.json").read_text())["imports"]
+          if "report" in c["expect"]],
         ("conformance/store-plan.json plan", store_plan_problems,
          json.loads((ROOT / "tests" / "conformance" / "store-plan.json").read_text())["plan"]),
         *[(f"conformance/store-plan.json run {c['id']}", schema_only(STORE_RUN), c["run"])
@@ -339,6 +354,7 @@ def main():
     failed |= check_goldens("versions", versions_problems)
     failed |= check_goldens("evidence", evidence_problems)
     failed |= check_goldens("owners", schema_only(OWNERS))
+    failed |= check_goldens("store-facets", store_facets_problems)
     failed |= check_goldens("store-plans", store_plan_problems)
     failed |= check_goldens("store-runs", schema_only(STORE_RUN))
     failed |= check_goldens("store-dialects", store_dialect_problems)

@@ -717,6 +717,108 @@ def evidence_diff(base, head, rules=None):
     return out
 
 
+def normalize_stmt(s):
+    return " ".join(s.upper().split())
+
+
+def in_order(s, keywords):
+    for k in keywords:
+        i = s.find(normalize_stmt(k))
+        if i < 0:
+            return False
+        s = s[i + len(normalize_stmt(k)):]
+    return True
+
+
+def facet_classify(fs, store, major, stmt):
+    s = normalize_stmt(stmt)
+    out = []
+    for r in fs["rules"]:
+        if r["store"] != store or ("since" in r and major < r["since"]) or ("before" in r and major >= r["before"]):
+            continue
+        if in_order(s, r["keywords"]) and not any(in_order(s, [k]) for k in r.get("excluding", [])):
+            out.append({"rule": r["id"], "values": r["values"]})
+    return out
+
+
+def at_path(j, path):
+    if not path:
+        return j
+    for k in path.split("."):
+        if not isinstance(j, dict) or k not in j:
+            return None
+        j = j[k]
+    return j
+
+
+def read_findings(l, report):
+    shape, tool = l["report"], l["tool"]
+    arr = at_path(report, shape.get("findings", ""))
+    if arr is None:
+        raise ValueError(f"{tool} report has no {shape.get('findings', '')}")
+    if not isinstance(arr, list):
+        raise ValueError(f"{tool} report: findings are not an array")
+    out = []
+    for f in arr:
+        line = at_path(f, shape["line"])
+        if not isinstance(line, int) or isinstance(line, bool) or line < 0:
+            raise ValueError(f"{tool} finding has no line at {shape['line']}")
+        vals = {}
+        for what in ("file", "rule", "message"):
+            v = at_path(f, shape[what])
+            if not isinstance(v, str):
+                raise ValueError(f"{tool} finding has no {what} at {shape[what]}")
+            vals[what] = v
+        out.append({"file": vals["file"], "line": line, "rule": vals["rule"], "message": vals["message"]})
+    return out
+
+
+def facet_import(fs, l, version, files, report):
+    try:
+        fds = read_findings(l, report)
+    except ValueError as e:
+        return {"error": str(e)}
+    facets_of = lambda rule: next((r["facets"] for r in l["rules"] if r["rule"] == rule), [])
+    covered = [f for f in fs["facets"] if any(f["id"] in r["facets"] for r in l["rules"])]
+    fls = []
+    for x in files + [f["file"] for f in fds]:
+        if x not in fls:
+            fls.append(x)
+    sections = []
+    for f in covered:
+        claims = []
+        for file in fls:
+            hits = [h for h in fds if h["file"] == file and f["id"] in facets_of(h["rule"])]
+            c = {"subject": file, "statement": f["statement"], "level": "refuted" if hits else "tested",
+                 "source": f"{l['tool']} report", "scope": f"{l['tool']} {version}"}
+            if hits:
+                safer = f" (safer: {f['safer']})" if "safer" in f else ""
+                c["trace"] = [f"line {h['line']}: {h['rule']}: {h['message']}{safer}" for h in hits]
+            claims.append(c)
+        sections.append({"name": f["id"], "claims": claims})
+    level = level_all([c["level"] for s in sections for c in s["claims"]])
+    return {"findings": fds,
+            "report": {"format": "tribrach.evidence.v1", "title": f"{l['tool']} {version}", "level": level, "sections": sections},
+            "unmapped": [h for h in fds if not facets_of(h["rule"])]}
+
+
+def facet_issues(fs):
+    known = [f["id"] for f in fs["facets"]]
+    out = [f"TR0811 rule {r['id']} names facet {v['facet']}, which isn't defined"
+           for r in fs["rules"] for v in r["values"] if v["facet"] not in known]
+    out += [f"TR0811 {l['tool']} rule {r['rule']} names facet {f}, which isn't defined"
+            for l in fs["linters"] for r in l["rules"] for f in r["facets"] if f not in known]
+
+    def dup(what, ids):
+        seen = []
+        for i in ids:
+            if ids.count(i) > 1 and i not in seen:
+                seen.append(i)
+        return [f"TR0812 {what} {i} appears twice" for i in seen]
+    out += dup("rule", [r["id"] for r in fs["rules"]])
+    for l in fs["linters"]:
+        out += dup(f"{l['tool']} rule", [r["rule"] for r in l["rules"]])
+    return out
 def fill(tmpl, vals):
     """Fill {key} placeholders in one pass; unknown keys stay as written."""
     parts = tmpl.split("{")
@@ -942,6 +1044,15 @@ def main():
         failed |= report(f"evidence: owners of {c['contract']}", owners_of(rules, c["contract"]), c["owners"])
     od = ev["ownedDiff"]
     failed |= report("evidence: diff with owners", evidence_diff(od["base"], od["head"], rules), od["expect"])
+    sf = json.loads((CASES / "store-facets.json").read_text())
+    fs = sf["facets"]
+    failed |= report("store-facets: issues", facet_issues(sf["issues"]["facets"]), sf["issues"]["expect"])
+    failed |= report("store-facets: no issues in the cases' facets", facet_issues(fs), [])
+    for c in sf["classify"]:
+        failed |= report(f"store-facets: classify {c['statement']!r}", facet_classify(fs, c["store"], c["major"], c["statement"]), c["expect"])
+    for c in sf["imports"]:
+        l = next(x for x in fs["linters"] if x["tool"] == c["tool"])
+        failed |= report(f"store-facets: import {c['id']}", facet_import(fs, l, c["version"], c["files"], c["report"]), c["expect"])
     sp = json.loads((CASES / "store-plan.json").read_text())
     for c in sp["runs"]:
         outcomes, claim = plan_run(sp["plan"], c["run"])

@@ -16,6 +16,7 @@ import Tribrach.Schema
 import Tribrach.Wire
 import Tribrach.Version
 import Tribrach.Table
+import Tribrach.StoreFacets
 import Tribrach.StorePlan
 import Tribrach.StoreDialect
 import Tribrach.TableSuite
