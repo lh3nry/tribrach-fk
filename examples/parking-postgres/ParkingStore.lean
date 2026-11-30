@@ -3,3 +3,7 @@ import ParkingStore.Tables
 import ParkingStore.Host
 import ParkingStore.Export
 import ParkingStore.Backfill
+import ParkingStore.Recovery
+import ParkingStore.RecoveryExport
+import ParkingStore.Migration
+import ParkingStore.MigrationExport

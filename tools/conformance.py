@@ -393,6 +393,8 @@ def key(row, cols):
 
 
 def insert(tables, db, name, row, patterns):
+    if name not in tables:
+        raise Refused("unknown-table", name)
     t = tables[name]
     cols = {c["name"] for c in t["columns"]}
     for c in row:
@@ -438,6 +440,21 @@ def delete_rows(tables, db, name, gone, depth):
                 delete_rows(tables, db, child["name"], kids, depth - 1)
 
 
+def migrate(spec, version, db, patterns):
+    """Move db to the named version's tables: keep the kept columns, drop the
+    dropped tables, and insert every row again in table order."""
+    found = [v for v in spec.get("versions", []) if v["name"] == version]
+    if not found:
+        raise Refused("unknown-version", version)
+    tables = {t["name"]: t for t in found[0]["tables"]}
+    new = {n: [] for n in tables}
+    for t in found[0]["tables"]:
+        for r in db.get(t["name"], []):
+            row = {c["name"]: r.get(c["name"]) for c in t["columns"]}
+            insert(tables, new, t["name"], {k: v for k, v in row.items() if v is not None}, patterns)
+    return tables, new
+
+
 def run_tables(spec, case, patterns):
     import copy
     tables = {t["name"]: t for t in spec["tables"]}
@@ -447,7 +464,11 @@ def run_tables(spec, case, patterns):
         try:
             if "insert" in step:
                 insert(tables, trial, step["insert"], step["row"], patterns)
+            elif "migrate" in step:
+                tables, trial = migrate(spec, step["migrate"], trial, patterns)
             else:
+                if step["delete"] not in tables:
+                    raise Refused("unknown-table", step["delete"])
                 t = tables[step["delete"]]
                 gone = [r for r in trial[step["delete"]]
                         if key(r, t["primaryKey"]) == key(step["key"], t["primaryKey"])]
