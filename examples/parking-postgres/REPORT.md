@@ -1,6 +1,6 @@
 # Verification report: persisted parking sessions
 
-Overall: **unknown** (the weakest claim decides). 13 proved, 3 checked, 3 assumed, 6 unknown.
+Overall: **unknown** (the weakest claim decides). 16 proved, 4 checked, 3 assumed, 7 unknown.
 
 ## Model (Lean)
 
@@ -51,12 +51,27 @@ Overall: **unknown** (the weakest claim decides). 13 proved, 3 checked, 3 assume
 | ASSUMED | The store keeps one session per request key and one per authorization, and a commit's writes land together. | the unique keys in exported/parking-recovery.tables.json; a database replay tests them |
 | CHECKED | On every crash schedule, the reference store ends with exactly the keyed model's rows, and both faulty writes are refused. | lake exe export-recovery (9 schedules and 2 faulty writes) |
 
+## Version 2 migration (Lean)
+
+| Evidence | Claim | Source |
+| --- | --- | --- |
+| PROVED | The expand migration keeps every version 1 invariant and queues nothing. | theorem `Parking.Store.expand_inv` |
+| PROVED | A rollback to version 1 keeps every version 1 invariant. | theorem `Parking.Store.shrink_inv` |
+| PROVED | A rollback loses something exactly when a session had an EV answer or a car was queued. | theorem `Parking.Store.expand_shrink_iff` |
+
+## Version 2 migration (cases)
+
+| Evidence | Claim | Source |
+| --- | --- | --- |
+| CHECKED | Each migration case stores or is refused as MIGRATION.md says: v2 writers only after expand, v1 writers refused after contract, contract refused while an old session has no answer. | lake exe export (9 cases over 3 phases) |
+
 ## In a database
 
 | Evidence | Claim | Source |
 | --- | --- | --- |
 | UNKNOWN | A real database reaches the same rows, or refuses the same step for the same reason, on every case. | replay exported/parking.tables.json with a store adapter (tribrach-data) |
 | UNKNOWN | A real database reaches the same rows on every crash schedule and refuses both faulty writes. | replay exported/parking-recovery.tables.json with a store adapter (tribrach-data) |
+| UNKNOWN | A real database migrates the same way, or refuses the same step for the same reason, on every migration case. | replay exported/parking-migrate.tables.json with a store adapter (tribrach-data) |
 | UNKNOWN | Stored sessions' authorizations match their amount and currency, which spans two rows and no constraint holds. | a query over the stored rows after the model cases (tribrach-data) |
 | UNKNOWN | Stored sessions' expiry and charge follow from the zone and length, which spans columns and no constraint holds. | a query over the stored rows after the model cases (tribrach-data) |
 

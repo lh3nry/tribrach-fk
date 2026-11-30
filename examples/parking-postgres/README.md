@@ -36,6 +36,19 @@ writes those sessions down and asks the same of the stored rows.
   the database writes the keyed design makes on nine crash schedules,
   checked against the model's state, and two faulty writes the store must
   refuse.
+- `ParkingStore/Migration.lean`: version 2 asks whether the car will
+  charge and queues those that will. It ships as **expand** (a nullable
+  `sessions.ev_charging` column and a `charge_queue` table) then
+  **contract** (the column required), with **v1** as the rollback.
+  `expand_inv` and `shrink_inv` prove both directions keep version 1's
+  invariants; `expand_shrink_iff` says exactly what a rollback loses.
+- `lake exe export` also writes `exported/parking-migrate.tables.json`
+  (version 1 and 2 writers mixed with the migrations, with the versions a
+  migrate step names) and [MIGRATION.md](MIGRATION.md), the matrix of which
+  writer can write and which reader can read in each phase. It shows the
+  deploy order (migration before the v2 writer, tolerant readers before
+  either), that contract breaks any v1 writer still running and waits for
+  a backfill, and that a whole-row v1 rewrite or a rollback drops answers.
 - `ParkingStore/Host.lean` writes, on every build, the files the language
   instruments read: `exported/parking.manifest.json` links
   `Parking.Store.persist` to the Go store function with its stamp (for
