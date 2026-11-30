@@ -314,8 +314,49 @@ owns which contracts: each rule matches a contract id, a prefix ending in
 the owners of every claim that got weaker, was refuted or removed, or whose
 contract was revised. Core only says who owns what; requiring their approval
 is the host's job. Example: `examples/booking-race` (`lake exe report`,
-[REPORT.md](../examples/booking-race/REPORT.md)). The migration readiness
-report (#35) is planned as sections of this format.
+[REPORT.md](../examples/booking-race/REPORT.md)).
+
+### Readiness
+
+A report says what is known; a deployment decision also needs to know
+what must hold, and how strongly. A readiness spec
+(`tribrach.readiness-spec.v1`, `schema/readiness-spec.schema.json`) lists a
+change's obligations. Each has a kind (`safety`, `compatibility`,
+`recovery`, `liveness` or `operations`, reported apart), names the claims
+that discharge it by `Claim.key`, says the weakest level it accepts
+(`needs`), and is mandatory unless it says otherwise.
+
+`lake exe tribrach-ready SPEC.json REPORT.json…` (`Tribrach.Readiness`)
+reads the obligations against any number of evidence reports, for example
+core's model report beside an adapter's store run and a deployment
+preflight. A key is taken from the first report that has it. Each
+obligation is:
+
+- `blocked` when one of its claims is refuted (`refuted_blocks`);
+- `unresolved` when a claim is missing (`missing_unresolved`), it lists
+  none, or its weakest claim is below `needs`;
+- `met-assuming` when it is met but rests on an `assumed` claim;
+- `met` otherwise.
+
+Its level is its weakest claim's, never better (`Obligation.level_le`), so
+a passing test beside an unknown liveness claim leaves the obligation
+unknown. The verdict is `not-ready` when a mandatory obligation is blocked
+or unresolved (`not_ready_of_open`), `ready-assuming` when one is met only
+by assumption, and `ready` exactly when every mandatory one is met
+(`ready_iff`). Every assumed claim in the reports is listed, used or not.
+Each finding keeps its source (a theorem, a test run with its scope, a
+measurement), its report, and that report's provenance. Counterexample
+traces of refuted claims are printed in full.
+
+The output is Markdown, or `tribrach.readiness.v1` with `--json`
+(`schema/readiness.schema.json`; `tools/check_captures.py` also checks that
+statuses, levels, the verdict and the reasons follow from the claims
+listed). It exits 0 when ready, 1 when not, and with `--strict` also 1 when
+ready only by assumption. `tests/conformance/readiness.json` (written by
+`tools/ReadinessCases.lean`) holds specs, reports and the assessment for
+each, with a Python reference in `tools/conformance.py`. Errors: `TR0701`
+(a spec that can't be read), `TR0702` (no reports).
+
 ## Tables and store adapters
 
 `Tribrach.Table` is the contract between the core and store adapters. It
@@ -339,6 +380,13 @@ holds no database code.
   or refuse the same step for the same reason. Before writing, the tool
   checks that every row's table checks agree with the object type's own
   `Ty.check`, so store rules and wire rules can't drift apart.
+- **Migrations.** `Db.migrate` moves a store to new tables: each kept row
+  is projected onto the new columns (new ones null, dropped ones gone),
+  dropped tables' rows go, and every row is inserted again in table order,
+  so a migration is refused for exactly the reason an insert would be (a
+  column made required while a row has it null, a new unique key two rows
+  share). A `migrate` step names a version from `tables.json`'s
+  `versions`; later steps use its tables (`runStepsIn`).
 
 Adapters for particular stores live in `tribrach-data`. Example:
 `examples/parking-postgres` stores the DTO example's parking sessions,
@@ -372,7 +420,9 @@ constraint name back as core's refusal. `planOf` (`Tribrach.StorePlanGen`)
 is the one plan generator every SQL store shares: it turns table cases, such
 as the suite in `Tribrach.TableSuite`, into a run plan whose expectations
 come from core's reference store, with the code and constraint the dialect
-says the store reports for each refusal. Core holds the format, the renderer
+says the store reports for each refusal. Dialects don't render `migrate`
+steps yet, so `planOf` refuses a case with one; `TableSuite.cases` leaves
+the migration cases (`migrateCases`) out. Core holds the format, the renderer
 and neutral cases; real stores' dialects live in `tribrach-data`.
 
 ## Logic layer
