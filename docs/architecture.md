@@ -357,6 +357,34 @@ linter a project already runs into evidence: a claim per facet and file,
 refuted by a finding (`claimFor_refuted_iff`), tested otherwise. Core holds
 the format and neutral cases; facet content and real tools' mappings live
 in `tribrach-data`, and importers live in the instruments.
+**Run plans.** `Tribrach.StorePlan` is the format a runner executes against
+a real store (`tribrach.store-plan.v1`). A plan names the store, dialect
+and server versions, a setup script, and cases. Each case lists its
+sessions and steps; a step runs SQL with parameters, waits on a session,
+begins, commits or rolls back, or asks a probe (`locks`, `rewrite`,
+`invalidIndexes`), and says what must happen: `ok`, a refusal (core's
+reason plus the code and constraint the store reports), `blocks` within a
+time, rows, or a value. There are no loops or branches, so any language
+can run a plan. A runner writes what it saw (`tribrach.store-run.v1`).
+`Plan.outcomes` compares the two, stopping a case at its first difference,
+and `Plan.evidence` turns that into a claim: `refuted` if any case differs,
+`tested` if every case agrees, otherwise `unknown` (`claim_refuted_iff`,
+`claim_tested_iff`). Plans themselves are written by data packs; runners
+live in the language instruments.
+**Dialects.** `Tribrach.StoreDialect` says how one store spells tables, as
+data (`tribrach.store-dialect.v1`): a type per column kind, statement
+templates with `{key}` placeholders, quoting, constraint names, the
+expression for each check kind the store enforces natively, error codes
+mapped to core's refusal reasons, and the query for each run-plan probe.
+`render` turns tables into setup SQL, the names a store will report, and the
+checks left to the app; `plan_iff` proves the store's and the app's checks
+together accept exactly the table's rows. `refusal` reads a store's code and
+constraint name back as core's refusal. `planOf` (`Tribrach.StorePlanGen`)
+is the one plan generator every SQL store shares: it turns table cases, such
+as the suite in `Tribrach.TableSuite`, into a run plan whose expectations
+come from core's reference store, with the code and constraint the dialect
+says the store reports for each refusal. Core holds the format, the renderer
+and neutral cases; real stores' dialects live in `tribrach-data`.
 
 ## Logic layer
 

@@ -34,6 +34,10 @@ jobs:
         run: lake env lean --run tools/EvidenceCases.lean
       - name: Store facet conformance cases match Tribrach.StoreFacets
         run: lake env lean --run tools/StoreFacetsCases.lean
+      - name: Store plan conformance cases match Tribrach.StorePlan
+        run: lake env lean --run tools/StorePlanCases.lean
+      - name: Store dialect conformance cases match Tribrach.StoreDialect
+        run: lake env lean --run tools/StoreDialectCases.lean
       - name: Build examples
         run: |
           for d in examples/*/; do

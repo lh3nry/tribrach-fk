@@ -493,6 +493,65 @@ def evidence_expect(doc):
     return {"level": level_all([c["level"] for _, c in claims]), "keys": keys, "duplicates": dups}
 
 
+# --- store-plan.json: run plans, runs and the evidence they are -----------
+
+def plan_agrees(expect, seen):
+    if expect == "ok" or seen in ("ok", "blocked"):
+        return expect == seen or (isinstance(expect, dict) and "blocks" in expect and seen == "blocked")
+    if "refused" in expect:
+        return "refused" in seen and seen["refused"].get("code") == expect["code"] \
+            and seen["refused"].get("constraint") == expect.get("constraint")
+    for k in ("rows", "value"):
+        if k in expect:
+            return k in seen and seen[k] == expect[k]
+    return False
+
+
+def plan_outcome(case, observed):
+    for n, step in enumerate(case["steps"], 1):
+        if n > len(observed):
+            return {"outcome": "error", "step": n, "message": "no observation"}
+        seen = observed[n - 1]
+        if isinstance(seen, dict) and "failed" in seen:
+            return {"outcome": "error", "step": n, "message": seen["failed"]}
+        if not plan_agrees(step["expect"], seen):
+            return {"outcome": "differs", "step": n, "want": step["expect"], "got": seen}
+    return {"outcome": "ok"}
+
+
+def compact(j):
+    return json.dumps(j, separators=(",", ":"), ensure_ascii=False, sort_keys=True)
+
+
+def plan_render(cid, o):
+    if o["outcome"] == "ok":
+        return f"{cid}: ok"
+    if o["outcome"] == "differs":
+        return f"{cid}: step {o['step']} wanted {compact(o['want'])}, got {compact(o['got'])}"
+    return f"{cid}: step {o['step']} failed: {o['message']}"
+
+
+def plan_run(plan, run):
+    """What Tribrach.StorePlan reads from a run: outcomes and the claim."""
+    seen = {c["id"]: c["observed"] for c in run["cases"]}
+    outcomes = []
+    for c in plan["cases"]:
+        o = plan_outcome(c, seen[c["id"]]) if c["id"] in seen else {"outcome": "error", "step": 0, "message": "not run"}
+        outcomes.append({"case": c["id"], **o})
+    if any(o["outcome"] == "differs" for o in outcomes):
+        level, trace = "refuted", [plan_render(o["case"], o) for o in outcomes if o["outcome"] == "differs"]
+    elif all(o["outcome"] == "ok" for o in outcomes):
+        level, trace = "tested", []
+    else:
+        level, trace = "unknown", [plan_render(o["case"], o) for o in outcomes if o["outcome"] != "ok"]
+    claim = {"subject": plan["claim"]["subject"], "statement": plan["claim"]["statement"], "level": level,
+             "source": f"{plan['store']} run plan ({plan['dialect']})",
+             "scope": f"{len(plan['cases'])} cases on {run['server']}"}
+    if trace:
+        claim["trace"] = trace
+    return outcomes, claim
+
+
 CHANGES = ["refuted", "weaker", "revised", "removed", "added", "stronger"]
 
 
@@ -672,6 +731,177 @@ def facet_issues(fs):
     for l in fs["linters"]:
         out += dup(f"{l['tool']} rule", [r["rule"] for r in l["rules"]])
     return out
+def fill(tmpl, vals):
+    """Fill {key} placeholders in one pass; unknown keys stay as written."""
+    parts = tmpl.split("{")
+    out = parts[0]
+    for part in parts[1:]:
+        if "}" in part:
+            k, rest = part.split("}", 1)
+            if k in vals:
+                out += vals[k] + rest
+                continue
+        out += "{" + part
+    return out
+
+
+def placeholders(tmpl):
+    return [p.split("}", 1)[0] for p in tmpl.split("{")[1:] if "}" in p]
+
+
+def quote(q, s):
+    return q["start"] + s.replace(q["stop"], q["escape"]) + q["stop"]
+
+
+class DialectError(Exception):
+    pass
+
+
+def need(what, v):
+    if v is None:
+        raise DialectError(f"dialect has no {what}")
+    return v
+
+
+def dialect_caps(d):
+    ch, od = d["checks"], d["onDelete"]
+    caps = {"notNull", "primaryKey", "unique", "foreignKey"}
+    caps |= {k for k in ("range", "length", "multipleOf", "oneOf", "equals") if k in ch}
+    caps |= {k for k in ("cascade", "setNull") if k in od}
+    caps |= {f"pattern:{n}" for n in ch.get("pattern", {}).get("names", [])}
+    return caps
+
+
+def literal(d, v):
+    if isinstance(v, bool):
+        return d["templates"]["boolTrue" if v else "boolFalse"]
+    if isinstance(v, int):
+        return str(v)
+    if isinstance(v, str):
+        return quote(d["literal"], v)
+    raise DialectError(f"no literal for {json.dumps(v, separators=(',', ':'))}")
+
+
+def check_expr(d, c):
+    col, ch, t = quote(d["ident"], c["column"]), d["checks"], d["templates"]
+    kind = c["kind"]
+    if kind in ("range", "length"):
+        b = need(kind, ch.get(kind))
+        parts = ([fill(b["min"], {"column": col, "min": str(c["min"])})] if "min" in c else []) + \
+                ([fill(b["max"], {"column": col, "max": str(c["max"])})] if "max" in c else [])
+        if not parts:
+            raise DialectError(f"check on {col} bounds nothing")
+        return t["conj"].join(parts)
+    if kind == "multipleOf":
+        return fill(need(kind, ch.get(kind)), {"column": col, "n": str(c["n"])})
+    if kind == "pattern":
+        return fill(need(kind, ch.get(kind))["expr"], {"column": col, "regex": quote(d["literal"], c["regex"])})
+    if kind == "oneOf":
+        return fill(need(kind, ch.get(kind)), {"column": col, "values": t["listSep"].join(quote(d["literal"], v) for v in c["values"])})
+    if kind == "equals":
+        tmpl = need(kind, ch.get(kind))
+        return fill(tmpl, {"column": col, "value": literal(d, c["value"])})
+    raise DialectError(f"{kind} is not a store check")
+
+
+def name_of(d, tmpl, vals):
+    n = fill(tmpl, vals)
+    m = d["naming"].get("maxLength")
+    if m is not None and len(n.encode()) > m:
+        raise DialectError(f"name {n} is longer than {m} bytes")
+    return n
+
+
+def render_table(d, t):
+    caps = dialect_caps(d)
+    store = [c for c in t["checks"] if c["needs"] in caps]
+    app = [c["id"] for c in t["checks"] if c["needs"] not in caps]
+    q, tm, nm = (lambda s: quote(d["ident"], s)), d["templates"], d["naming"]
+    cols = lambda cs: tm["listSep"].join(q(c) for c in cs)
+    not_null = [c["column"] for c in store if c["kind"] == "notNull"]
+    items = [fill(tm["column"], {"column": q(c["name"]), "type": d["types"][c["kind"]],
+                                 "notNull": tm["notNull"] if c["name"] in not_null else ""}) for c in t["columns"]]
+    names = [{"name": fill(nm["notNull"], {"table": t["name"], "column": c}), "table": t["name"],
+              "refusals": [{"reason": "check", "detail": f"{t['name']}.{c}.notNull"}], "kind": "notNull"} for c in not_null]
+    named = lambda n, rs, kind: names.append({"name": n, "table": t["name"], "refusals": rs, "kind": kind})
+    if t["primaryKey"]:
+        n = name_of(d, nm["primaryKey"], {"table": t["name"]})
+        items.append(fill(tm["primaryKey"], {"name": q(n), "columns": cols(t["primaryKey"])}))
+        named(n, [{"reason": "primary-key", "detail": ",".join(t["primaryKey"])}], "primaryKey")
+    for i, u in enumerate(t["unique"], 1):
+        n = name_of(d, nm["unique"], {"table": t["name"], "n": str(i)})
+        items.append(fill(tm["unique"], {"name": q(n), "columns": cols(u)}))
+        named(n, [{"reason": "unique", "detail": ",".join(u)}], "unique")
+    for i, fk in enumerate(t["foreignKeys"], 1):
+        n = name_of(d, nm["foreignKey"], {"table": t["name"], "n": str(i)})
+        rule = fk["onDelete"]
+        od = d["onDelete"]["restrict"] if rule == "restrict" else need(f"{rule} delete rule", d["onDelete"].get(rule))
+        items.append(fill(tm["foreignKey"], {"name": q(n), "columns": cols(fk["columns"]), "refTable": q(fk["table"]),
+                                             "refColumns": cols(fk["refColumns"]), "onDelete": od}))
+        k = ",".join(fk["columns"])
+        named(n, [{"reason": "foreign-key", "detail": f"{k}->{fk['table']}"}] +
+              ([{"reason": "restrict", "detail": f"{t['name']}.{k}->{fk['table']}"}] if rule == "restrict" else []), "foreignKey")
+    for i, c in enumerate([c for c in store if c["kind"] != "notNull"], 1):
+        n = name_of(d, nm["check"], {"table": t["name"], "n": str(i)})
+        items.append(fill(tm["check"], {"name": q(n), "expr": check_expr(d, c)}))
+        named(n, [{"reason": "check", "detail": c["id"]}], "check")
+    return fill(tm["createTable"], {"table": q(t["name"]), "items": tm["itemSep"].join(items)}), names, app
+
+
+def render(d, tables):
+    try:
+        parts = [render_table(d, t) for t in tables]
+    except DialectError as e:
+        return {"error": str(e)}
+    return {"setup": [p[0] for p in parts], "names": [n for p in parts for n in p[1]], "app": [a for p in parts for a in p[2]]}
+
+
+def dialect_refusal(d, rendered, op, code, name):
+    named = next((n for n in rendered["names"] if n["name"] == name), None)
+    for e in d["errors"]:
+        if e["code"] != code or e.get("on", "any") not in ("any", op):
+            continue
+        if not e.get("lookup", True):
+            return {"reason": e["reason"], "detail": name}
+        if named and "kind" in e and e["kind"] != named["kind"]:
+            continue
+        r = next((r for r in (named or {}).get("refusals", []) if r["reason"] == e["reason"]), None)
+        if r:
+            return r
+    return None
+
+
+DIALECT_PLACEHOLDERS = {
+    ("templates", "createTable"): ["table", "items"], ("templates", "column"): ["column", "type", "notNull"],
+    ("templates", "primaryKey"): ["name", "columns"], ("templates", "unique"): ["name", "columns"],
+    ("templates", "foreignKey"): ["name", "columns", "refTable", "refColumns", "onDelete"],
+    ("templates", "check"): ["name", "expr"], ("templates", "insert"): ["table", "columns", "values"],
+    ("templates", "delete"): ["table", "key"], ("templates", "select"): ["table", "columns", "order"],
+    ("templates", "param"): ["n"], ("templates", "keyEq"): ["column", "param"], ("templates", "orderBy"): ["column"],
+    ("templates", "orderText"): ["column"], ("naming", "primaryKey"): ["table"], ("naming", "unique"): ["table", "n"],
+    ("naming", "foreignKey"): ["table", "n"], ("naming", "check"): ["table", "n"], ("naming", "notNull"): ["table", "column"],
+}
+
+
+def dialect_issues(d):
+    slots = [(f"{a}.{b}", d[a][b], keys) for (a, b), keys in DIALECT_PLACEHOLDERS.items()]
+    ch = d["checks"]
+    for k in ("range", "length"):
+        if k in ch:
+            slots += [(f"checks.{k}.min", ch[k]["min"], ["column", "min"]), (f"checks.{k}.max", ch[k]["max"], ["column", "max"])]
+    for k, extra in (("multipleOf", "n"), ("oneOf", "values"), ("equals", "value")):
+        if k in ch:
+            slots.append((f"checks.{k}", ch[k], ["column", extra]))
+    if "pattern" in ch:
+        slots.append(("checks.pattern.expr", ch["pattern"]["expr"], ["column", "regex"]))
+    order = ["templates.createTable", "templates.column", "templates.primaryKey", "templates.unique", "templates.foreignKey",
+             "templates.check", "templates.insert", "templates.delete", "templates.select", "templates.param",
+             "templates.keyEq", "templates.orderBy", "templates.orderText", "naming.primaryKey", "naming.unique", "naming.foreignKey", "naming.check", "naming.notNull",
+             "checks.range.min", "checks.range.max", "checks.length.min", "checks.length.max", "checks.multipleOf",
+             "checks.pattern.expr", "checks.oneOf", "checks.equals"]
+    slots.sort(key=lambda s: order.index(s[0]))
+    return [f"TR0801 dialect {d['id']}: {w} names {{{k}}}, which it is never given"
+            for w, tmpl, keys in slots for k in placeholders(tmpl) if k not in keys]
 
 
 def report(label, got, want):
@@ -735,6 +965,22 @@ def main():
     for c in sf["imports"]:
         l = next(x for x in fs["linters"] if x["tool"] == c["tool"])
         failed |= report(f"store-facets: import {c['id']}", facet_import(fs, l, c["version"], c["files"], c["report"]), c["expect"])
+    sp = json.loads((CASES / "store-plan.json").read_text())
+    for c in sp["runs"]:
+        outcomes, claim = plan_run(sp["plan"], c["run"])
+        failed |= report(f"store-plan: {c['id']} outcomes", outcomes, c["outcomes"])
+        failed |= report(f"store-plan: {c['id']} claim", claim, c["claim"])
+    sd = json.loads((CASES / "store-dialect.json").read_text())
+    by_name = {t["name"]: t for t in sd["tables"]}
+    for d, i in zip(sd["dialects"], sd["issues"]):
+        failed |= report(f"store-dialect: issues {d['id']}", dialect_issues(d), i["issues"])
+    for c in sd["render"]:
+        failed |= report(f"store-dialect: render {c['id']}", render(c["dialect"], [by_name[n] for n in c["tables"]]), c["expect"])
+    rf = sd["refusals"]
+    d = next(x for x in sd["dialects"] if x["id"] == rf["dialect"])
+    rendered = next(c for c in sd["render"] if c["id"] == rf["render"])["expect"]
+    for c in rf["cases"]:
+        failed |= report(f"store-dialect: refusal {c['id']}", dialect_refusal(d, rendered, c["op"], c["code"], c["name"]), c["expect"])
     sys.exit(1 if failed else 0)
 
 
