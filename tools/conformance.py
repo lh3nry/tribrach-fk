@@ -393,6 +393,8 @@ def key(row, cols):
 
 
 def insert(tables, db, name, row, patterns):
+    if name not in tables:
+        raise Refused("unknown-table", name)
     t = tables[name]
     cols = {c["name"] for c in t["columns"]}
     for c in row:
@@ -438,6 +440,21 @@ def delete_rows(tables, db, name, gone, depth):
                 delete_rows(tables, db, child["name"], kids, depth - 1)
 
 
+def migrate(spec, version, db, patterns):
+    """Move db to the named version's tables: keep the kept columns, drop the
+    dropped tables, and insert every row again in table order."""
+    found = [v for v in spec.get("versions", []) if v["name"] == version]
+    if not found:
+        raise Refused("unknown-version", version)
+    tables = {t["name"]: t for t in found[0]["tables"]}
+    new = {n: [] for n in tables}
+    for t in found[0]["tables"]:
+        for r in db.get(t["name"], []):
+            row = {c["name"]: r.get(c["name"]) for c in t["columns"]}
+            insert(tables, new, t["name"], {k: v for k, v in row.items() if v is not None}, patterns)
+    return tables, new
+
+
 def run_tables(spec, case, patterns):
     import copy
     tables = {t["name"]: t for t in spec["tables"]}
@@ -447,7 +464,11 @@ def run_tables(spec, case, patterns):
         try:
             if "insert" in step:
                 insert(tables, trial, step["insert"], step["row"], patterns)
+            elif "migrate" in step:
+                tables, trial = migrate(spec, step["migrate"], trial, patterns)
             else:
+                if step["delete"] not in tables:
+                    raise Refused("unknown-table", step["delete"])
                 t = tables[step["delete"]]
                 gone = [r for r in trial[step["delete"]]
                         if key(r, t["primaryKey"]) == key(step["key"], t["primaryKey"])]
@@ -550,6 +571,73 @@ def plan_run(plan, run):
     if trace:
         claim["trace"] = trace
     return outcomes, claim
+
+
+# --- readiness.json: obligations against evidence ---------------------------
+
+def finding(key, claim, report_title):
+    out = {"key": key, "level": claim["level"], "statement": claim["statement"],
+           "source": claim["source"], "report": report_title}
+    for k in ("scope", "contract", "revision", "trace"):
+        if k in claim:
+            out[k] = claim[k]
+    return out
+
+
+def readiness(spec, reports):
+    """tribrach.readiness.v1, as Tribrach.Readiness.evaluate writes it."""
+    found = []
+    for r in reports:
+        for s in r["sections"]:
+            for c in s["claims"]:
+                found.append(finding(claim_key(s["name"], c), c, r["title"]))
+    first = {}
+    for f in found:
+        first.setdefault(f["key"], f)
+    results = []
+    for o in spec["obligations"]:
+        fs = [first[k] for k in o["claims"] if k in first]
+        missing = [k for k in o["claims"] if k not in first]
+        levels = [f["level"] for f in fs]
+        if not missing and fs:
+            level = level_all(levels)
+        else:
+            level = "refuted" if "refuted" in levels else "unknown"
+        if "refuted" in levels:
+            status = "blocked"
+        elif missing or not fs or LEVELS.index(level) < LEVELS.index(o["needs"]):
+            status = "unresolved"
+        elif "assumed" in levels:
+            status = "met-assuming"
+        else:
+            status = "met"
+        mandatory = o.get("mandatory", True)
+        results.append({"id": o["id"], "kind": o["kind"], "statement": o["statement"], "mandatory": mandatory,
+                        "needs": o["needs"], "level": level, "status": status, "claims": fs, "missing": missing})
+    reasons = []
+    for r in results:
+        if not (r["mandatory"] and r["status"] in ("blocked", "unresolved")):
+            continue
+        if r["status"] == "blocked":
+            reasons.append(f"{r['id']}: refuted by {', '.join(f['key'] for f in r['claims'] if f['level'] == 'refuted')}")
+        elif r["missing"]:
+            reasons.append(f"{r['id']}: no evidence for {', '.join(r['missing'])}")
+        else:
+            reasons.append(f"{r['id']}: {r['level']}, needs {r['needs']}")
+    if reasons:
+        verdict = "not-ready"
+    elif any(r["mandatory"] and r["status"] == "met-assuming" for r in results):
+        verdict = "ready-assuming"
+    else:
+        verdict = "ready"
+    reps = []
+    for r in reports:
+        e = {"title": r["title"], "level": evidence_expect(r)["level"]}
+        if "provenance" in r:
+            e["provenance"] = r["provenance"]
+        reps.append(e)
+    return {"format": "tribrach.readiness.v1", "title": spec["title"], "verdict": verdict, "reasons": reasons,
+            "reports": reps, "obligations": results, "assumptions": [f for f in found if f["level"] == "assumed"]}
 
 
 CHANGES = ["refuted", "weaker", "revised", "removed", "added", "stronger"]
@@ -981,6 +1069,9 @@ def main():
     rendered = next(c for c in sd["render"] if c["id"] == rf["render"])["expect"]
     for c in rf["cases"]:
         failed |= report(f"store-dialect: refusal {c['id']}", dialect_refusal(d, rendered, c["op"], c["code"], c["name"]), c["expect"])
+    rd = json.loads((CASES / "readiness.json").read_text())
+    for c in rd["cases"]:
+        failed |= report(f"readiness: {c['id']}", readiness(c["spec"], c["reports"]), c["expect"])
     sys.exit(1 if failed else 0)
 
 

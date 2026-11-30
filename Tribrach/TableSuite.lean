@@ -10,7 +10,8 @@ copies. `tools/TableCases.lean` writes the file from them.
 
 Each table comes from an object type with `Table.ofTy`. For every check
 there is a case whose last insert breaks it, and further cases cover primary
-and unique keys, foreign keys and each delete rule. `problems` also checks
+and unique keys, foreign keys and each delete rule; `migrateCases` move the
+tables to the named `versions`. `problems` also checks
 that every row's checks agree with the object type's own `Ty.check` on the
 wire object the row stands for, so the table rules and the wire rules can't
 drift apart.
@@ -62,6 +63,40 @@ def build : Except String (List Table) := do
 
 def tables : List Table := match build with
   | .ok ts => ts
+  | .error _ => []
+
+/-! ## Versions a migration moves to -/
+
+def zoneTyV2 : Ty := .obj [
+  req "id" (.str (pat := some .slug)),
+  req "name" (.str (some 1) (some 40)),
+  req "rate" (.doc "Cents per hour." (.decimal (some 0) (some 10000))),
+  req "kind" (.enum ["street", "garage"]),
+  opt "opened" (.str (pat := some .instant)),
+  opt "capacity" (.int (some 0) (some 1000))]
+
+def zoneTyOpened : Ty := .obj [
+  req "id" (.str (pat := some .slug)),
+  req "name" (.str (some 1) (some 40)),
+  req "rate" (.doc "Cents per hour." (.decimal (some 0) (some 10000))),
+  req "kind" (.enum ["street", "garage"]),
+  req "opened" (.str (pat := some .instant))]
+
+def replaceTable (ts : List Table) (t : Table) : List Table := ts.map fun u => if u.name == t.name then t else u
+
+def buildVersions : Except String (List (String × List Table)) := do
+  let zones2 ← Table.ofTy "zones" zoneTyV2 ["id"]
+  let zonesOpened ← Table.ofTy "zones" zoneTyOpened ["id"]
+  let sessionsPlate ← Table.ofTy "sessions" sessionTy ["id"] (unique := [["zone", "plate", "started"], ["plate"]])
+    (foreignKeys := [{ cols := ["zone"], table := "zones", refCols := ["id"], onDelete := .cascade }])
+  return [
+    ("add-capacity", replaceTable tables zones2),
+    ("require-opened", replaceTable tables zonesOpened),
+    ("drop-notes", tables.filter (·.name != "notes")),
+    ("unique-plate", replaceTable tables sessionsPlate)]
+
+def versions : List (String × List Table) := match buildVersions with
+  | .ok vs => vs
   | .error _ => []
 
 /-! ## Rows -/
@@ -177,17 +212,43 @@ def keyCases : List Case := [
     steps := [.insert "zones" zoneA, .insert "sessions" session1, .insert "receipts" receipt1,
       .delete "receipts" [("id", t "00000001")], .delete "zones" [("id", t "harbour")]] }]
 
+/-! ## Migrations -/
+
+def migrateCases : List Case := [
+  { id := "migrate.add-column", about := "a new optional column: rows keep their values with it null, and later rows may set it"
+    steps := [.insert "zones" zoneA, .insert "notes" note1, .migrate "add-capacity",
+      .insert "zones" (zoneB ++ [("capacity", i 120)])] },
+  { id := "migrate.column-before-it-exists", about := "a column the tables don't have yet is refused before the migration"
+    steps := [.insert "zones" (zoneB ++ [("capacity", i 120)]), .migrate "add-capacity"] },
+  { id := "migrate.new-check-broken", about := "making a column required is refused when a stored row has it null"
+    steps := [.insert "zones" zoneA, .insert "zones" zoneB, .migrate "require-opened"] },
+  { id := "migrate.new-check-holds", about := "making a column required goes through when every stored row has it"
+    steps := [.insert "zones" zoneA, .insert "sessions" session1, .migrate "require-opened"] },
+  { id := "migrate.drop-table", about := "a dropped table's rows go, and the table can't be written"
+    steps := [.insert "zones" zoneA, .insert "notes" note1, .migrate "drop-notes", .insert "notes" note2] },
+  { id := "migrate.new-unique-broken", about := "a new unique key is refused when two stored rows share it"
+    steps := [.insert "zones" zoneA, .insert "zones" zoneB, .insert "sessions" session1,
+      .insert "sessions" session3, .migrate "unique-plate"] },
+  { id := "migrate.unknown-version", about := "a migration to a version that isn't listed is refused"
+    steps := [.insert "zones" zoneA, .migrate "nowhere"] }]
+
+/-- The cases on one set of tables: checks, keys, relationships and delete
+rules. A run plan can be made from these (`StoreDialect.planOf`). -/
 def cases : List Case := checkCases.1 ++ keyCases
+
+/-- Every case in `tables.json`, migrations last. Migration cases wait for
+dialects to render `migrate` steps. -/
+def allCases : List Case := cases ++ migrateCases
 
 /-! ## Checks in Lean -/
 
 def inserted (c : Case) : List (String × Row) :=
-  c.steps.filterMap fun | .insert tn r => some (tn, r) | .delete .. => none
+  c.steps.filterMap fun | .insert tn r => some (tn, r) | _ => none
 
 /-- Each inserted row's checks agree with the object type's `Ty.check`. -/
 def agreement : List String :=
   let tys : List (String × Ty) := [("zones", zoneTy), ("sessions", sessionTy), ("receipts", receiptTy), ("notes", noteTy)]
-  cases.flatMap fun c => (inserted c).filterMap fun (tn, r) =>
+  allCases.flatMap fun c => (inserted c).filterMap fun (tn, r) =>
     match tableNamed tables tn, tys.find? (·.1 == tn) with
     | some tbl, some (_, ty) =>
       let known := r.all (fun p => tbl.columns.any (·.name == p.1))
@@ -200,6 +261,8 @@ def problems : List String :=
   (Table.issues tables).map (·.render) ++ checkCases.2 ++ agreement ++
   -- every check case must be refused by that check, and the key cases must
   -- cover each outcome at least once
+  (match buildVersions with | .ok _ => [] | .error e => [e]) ++
+  (versions.flatMap fun (v, ts) => (Table.issues ts).map (s!"{v}: " ++ ·.render)) ++
   (checkCases.1.filterMap fun c => match runSteps tables c.steps with
     | .inr (_, r) => if r.reason == "check" then none else some s!"{c.id}: refused for {r.reason}"
     | .inl _ => some s!"{c.id}: not refused")

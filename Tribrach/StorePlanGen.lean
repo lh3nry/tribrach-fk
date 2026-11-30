@@ -53,7 +53,9 @@ def valueJson : Value → Json
   | .text s => .str s
   | .json j => j
 
-/-- A step as a statement and its parameters. -/
+/-- A step as a statement and its parameters. A `migrate` step has no
+statement yet (`caseOf` refuses a case with one): dialects don't render
+migrations. -/
 def stepAction (d : StoreDialect) : Table.Step → Action
   | .insert t row =>
     let cols := d.templates.listSep.intercalate (row.map (d.ident.apply ·.1))
@@ -65,6 +67,7 @@ def stepAction (d : StoreDialect) : Table.Step → Action
       fill d.templates.keyEq [("column", d.ident.apply c), ("param", d.param i)]
     .sql (fill d.templates.delete [("table", d.ident.apply t), ("key", d.templates.conj.intercalate eqs)])
       (key.map (valueJson ·.2))
+  | .migrate _ => .sql "" []
 
 /-- Code-point order on key values, with `null` first. -/
 def Value.lt : Value → Value → Bool
@@ -96,13 +99,17 @@ def selectStep (d : StoreDialect) (t : Table) (rows : List Row) : StorePlan.Step
 def stepOp : Table.Step → String
   | .insert .. => "insert"
   | .delete .. => "delete"
+  | .migrate .. => "migrate"
 
 def stepTable : Table.Step → String
   | .insert t _ | .delete t _ => t
+  | .migrate _ => ""
 
 /-- One table case as a plan case. -/
 def caseOf (d : StoreDialect) (tables : List Table) (r : Rendered) (id about : String) (steps : List Table.Step) :
     Except String StorePlan.Case := do
+  if steps.any (fun | .migrate _ => true | _ => false) then
+    throw s!"{id}: dialects don't render migrate steps yet"
   let ok := steps.map fun s => ({ action := d.stepAction s } : StorePlan.Step)
   match runSteps tables steps with
   | .inl db =>
