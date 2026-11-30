@@ -1,6 +1,6 @@
 # Verification report: persisted parking sessions
 
-Overall: **unknown** (the weakest claim decides). 5 proved, 2 checked, 5 unknown.
+Overall: **unknown** (the weakest claim decides). 8 proved, 3 checked, 6 unknown.
 
 ## Model (Lean)
 
@@ -19,11 +19,26 @@ Overall: **unknown** (the weakest claim decides). 5 proved, 2 checked, 5 unknown
 | CHECKED | On every model case, the reference store ends with exactly the model's rows. | lake exe export (6 model cases) |
 | CHECKED | Every inserted row's table checks agree with its wire type's Ty.check. | lake exe export (39 rows in 19 cases) |
 
+## Version 2 migration (Lean)
+
+| Evidence | Claim | Source |
+| --- | --- | --- |
+| PROVED | The expand migration keeps every version 1 invariant and queues nothing. | theorem `Parking.Store.expand_inv` |
+| PROVED | A rollback to version 1 keeps every version 1 invariant. | theorem `Parking.Store.shrink_inv` |
+| PROVED | A rollback loses something exactly when a session had an EV answer or a car was queued. | theorem `Parking.Store.expand_shrink_iff` |
+
+## Version 2 migration (cases)
+
+| Evidence | Claim | Source |
+| --- | --- | --- |
+| CHECKED | Each migration case stores or is refused as MIGRATION.md says: v2 writers only after expand, v1 writers refused after contract, contract refused while an old session has no answer. | lake exe export (9 cases over 3 phases) |
+
 ## In a database
 
 | Evidence | Claim | Source |
 | --- | --- | --- |
 | UNKNOWN | A real database reaches the same rows, or refuses the same step for the same reason, on every case. | replay exported/parking.tables.json with a store adapter (tribrach-data) |
+| UNKNOWN | A real database migrates the same way, or refuses the same step for the same reason, on every migration case. | replay exported/parking-migrate.tables.json with a store adapter (tribrach-data) |
 | UNKNOWN | Stored sessions' authorizations match their amount and currency, which spans two rows and no constraint holds. | a query over the stored rows after the model cases (tribrach-data) |
 | UNKNOWN | Stored sessions' expiry and charge follow from the zone and length, which spans columns and no constraint holds. | a query over the stored rows after the model cases (tribrach-data) |
 

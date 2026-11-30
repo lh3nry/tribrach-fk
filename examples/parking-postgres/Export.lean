@@ -1,3 +1,3 @@
-import ParkingStore.Export
+import ParkingStore.MigrationExport
 
-def main (args : List String) : IO UInt32 := Export.run args
+def main (args : List String) : IO UInt32 := MigrationExport.runAll args

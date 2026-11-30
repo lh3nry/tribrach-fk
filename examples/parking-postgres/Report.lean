@@ -30,10 +30,22 @@ def report : Report where
         { subject := "row checks", statement := "Every inserted row's table checks agree with its wire type's Ty.check."
           level := if Export.problems.isEmpty then .checked else .refuted, source := "lake exe export"
           scope := some s!"{(Export.cases.flatMap Export.inserted).length} rows in {Export.cases.length} cases" }] },
+    { name := "Version 2 migration (Lean)"
+      claims := [
+        Claim.ofProof "Parking.Store.expand_inv" "The expand migration keeps every version 1 invariant and queues nothing." "Parking.Store.expand_inv" @expand_inv,
+        Claim.ofProof "Parking.Store.shrink_inv" "A rollback to version 1 keeps every version 1 invariant." "Parking.Store.shrink_inv" @shrink_inv,
+        Claim.ofProof "Parking.Store.expand_shrink_iff" "A rollback loses something exactly when a session had an EV answer or a car was queued." "Parking.Store.expand_shrink_iff" expand_shrink_iff] },
+    { name := "Version 2 migration (cases)"
+      claims := [
+        { subject := "migration cases", statement := "Each migration case stores or is refused as MIGRATION.md says: v2 writers only after expand, v1 writers refused after contract, contract refused while an old session has no answer."
+          level := if MigrationExport.problems.isEmpty then .checked else .refuted, source := "lake exe export"
+          scope := some s!"{MigrationExport.cases.length} cases over {MigrationExport.phases.length} phases" }] },
     { name := "In a database"
       claims := [
         { subject := "replay", statement := "A real database reaches the same rows, or refuses the same step for the same reason, on every case."
           level := .unknown, source := "replay exported/parking.tables.json with a store adapter (tribrach-data)" },
+        { subject := "migration replay", statement := "A real database migrates the same way, or refuses the same step for the same reason, on every migration case."
+          level := .unknown, source := "replay exported/parking-migrate.tables.json with a store adapter (tribrach-data)" },
         { subject := "paid", statement := "Stored sessions' authorizations match their amount and currency, which spans two rows and no constraint holds."
           level := .unknown, source := "a query over the stored rows after the model cases (tribrach-data)" },
         { subject := "priced", statement := "Stored sessions' expiry and charge follow from the zone and length, which spans columns and no constraint holds."
