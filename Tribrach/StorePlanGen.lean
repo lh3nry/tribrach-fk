@@ -27,14 +27,17 @@ namespace StoreDialect
 open Lean Table
 open StorePlan (Action Expect ClaimSpec Plan)
 
-/-- The code and constraint a store reports for a core refusal: the first
-error mapping for the refusal's reason and operation (and the constraint's
-kind, when the mapping gives one), and the rendered constraint that stands
-for it. For reasons the dialect reads without a lookup (an unknown table or
-column), the store names the table or column itself. -/
-def reportFor (d : StoreDialect) (r : Rendered) (op : String) (ref : Refusal) :
+/-- The code and constraint a store reports for a core refusal at a step on
+`table`: the first error mapping for the refusal's reason and operation (and
+the constraint's kind, when the mapping gives one), and the rendered
+constraint that stands for it, looked for in the step's table first, since
+a primary or unique key's refusal names only its columns. For reasons the
+dialect reads without a lookup (an unknown table or column), the store
+names the table or column itself. -/
+def reportFor (d : StoreDialect) (r : Rendered) (op table : String) (ref : Refusal) :
     Option (String × Option String) := do
-  let named := r.names.find? (·.refusals.contains ref)
+  let named := (r.names.find? fun n => n.table == table && n.refusals.contains ref) <|>
+    r.names.find? (·.refusals.contains ref)
   let e ← d.errors.find? fun e => e.reason == ref.reason && (e.on == "any" || e.on == op) &&
     (!e.lookup || named.any fun n => e.kind.all (· == n.kind))
   if !e.lookup then return (e.code, some ref.detail)
@@ -94,6 +97,9 @@ def stepOp : Table.Step → String
   | .insert .. => "insert"
   | .delete .. => "delete"
 
+def stepTable : Table.Step → String
+  | .insert t _ | .delete t _ => t
+
 /-- One table case as a plan case. -/
 def caseOf (d : StoreDialect) (tables : List Table) (r : Rendered) (id about : String) (steps : List Table.Step) :
     Except String StorePlan.Case := do
@@ -107,7 +113,7 @@ def caseOf (d : StoreDialect) (tables : List Table) (r : Rendered) (id about : S
     if ref.reason == "check" && r.app.contains ref.detail then
       return { id, steps := before ++ [{ action := d.stepAction s }]
                about := about ++ " (the app enforces this check, so the store accepts the row)" }
-    let some (code, constraint) := d.reportFor r (stepOp s) ref
+    let some (code, constraint) := d.reportFor r (stepOp s) (stepTable s) ref
       | throw s!"{id}: dialect {d.id} has no report for {ref.reason} {ref.detail}"
     return { id, about, steps := before ++ [{ action := d.stepAction s, expect := .refused ref code constraint }] }
 

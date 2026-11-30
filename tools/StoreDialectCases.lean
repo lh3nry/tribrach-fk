@@ -165,6 +165,18 @@ def suitePlan : Except String StorePlan.Plan :=
     (source := some "tests/conformance/tables.json")
 
 #guard suitePlan.toBool
+
+-- A primary key refusal names only its columns, so the constraint is looked
+-- for in the step's table: a duplicate in the second of two tables keyed
+-- by `id` is that table's key.
+def twoKeyed : List Table := [
+  { name := "a", columns := [{ name := "id", kind := .int, nullable := false, wire := .int }], primaryKey := ["id"], checks := [] },
+  { name := "b", columns := [{ name := "id", kind := .int, nullable := false, wire := .int }], primaryKey := ["id"], checks := [] }]
+
+#guard (full.planOf twoKeyed [("dup", "", [.insert "b" [("id", .int 1)], .insert "b" [("id", .int 1)]])]
+    { section_ := "", subject := "", statement := "" }).toOption.map (fun p => p.cases.map fun c =>
+      c.steps.map fun s => match s.expect with | .refused _ _ k => k | _ => none) ==
+  some [[none, some "b_pkey"]]
 #guard (suitePlan.toOption.map (·.cases.length)) == some TableSuite.cases.length
 
 def file : Json := Json.mkObj [
