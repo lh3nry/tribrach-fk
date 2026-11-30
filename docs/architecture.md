@@ -314,8 +314,49 @@ owns which contracts: each rule matches a contract id, a prefix ending in
 the owners of every claim that got weaker, was refuted or removed, or whose
 contract was revised. Core only says who owns what; requiring their approval
 is the host's job. Example: `examples/booking-race` (`lake exe report`,
-[REPORT.md](../examples/booking-race/REPORT.md)). The migration readiness
-report (#35) is planned as sections of this format.
+[REPORT.md](../examples/booking-race/REPORT.md)).
+
+### Readiness
+
+A report says what is known; a deployment decision also needs to know
+what must hold, and how strongly. A readiness spec
+(`tribrach.readiness-spec.v1`, `schema/readiness-spec.schema.json`) lists a
+change's obligations. Each has a kind (`safety`, `compatibility`,
+`recovery`, `liveness` or `operations`, reported apart), names the claims
+that discharge it by `Claim.key`, says the weakest level it accepts
+(`needs`), and is mandatory unless it says otherwise.
+
+`lake exe tribrach-ready SPEC.json REPORT.json…` (`Tribrach.Readiness`)
+reads the obligations against any number of evidence reports, for example
+core's model report beside an adapter's store run and a deployment
+preflight. A key is taken from the first report that has it. Each
+obligation is:
+
+- `blocked` when one of its claims is refuted (`refuted_blocks`);
+- `unresolved` when a claim is missing (`missing_unresolved`), it lists
+  none, or its weakest claim is below `needs`;
+- `met-assuming` when it is met but rests on an `assumed` claim;
+- `met` otherwise.
+
+Its level is its weakest claim's, never better (`Obligation.level_le`), so
+a passing test beside an unknown liveness claim leaves the obligation
+unknown. The verdict is `not-ready` when a mandatory obligation is blocked
+or unresolved (`not_ready_of_open`), `ready-assuming` when one is met only
+by assumption, and `ready` exactly when every mandatory one is met
+(`ready_iff`). Every assumed claim in the reports is listed, used or not.
+Each finding keeps its source (a theorem, a test run with its scope, a
+measurement), its report, and that report's provenance. Counterexample
+traces of refuted claims are printed in full.
+
+The output is Markdown, or `tribrach.readiness.v1` with `--json`
+(`schema/readiness.schema.json`; `tools/check_captures.py` also checks that
+statuses, levels, the verdict and the reasons follow from the claims
+listed). It exits 0 when ready, 1 when not, and with `--strict` also 1 when
+ready only by assumption. `tests/conformance/readiness.json` (written by
+`tools/ReadinessCases.lean`) holds specs, reports and the assessment for
+each, with a Python reference in `tools/conformance.py`. Errors: `TR0701`
+(a spec that can't be read), `TR0702` (no reports).
+
 ## Tables and store adapters
 
 `Tribrach.Table` is the contract between the core and store adapters. It
