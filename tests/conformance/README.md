@@ -5,7 +5,7 @@ Every instrument runs these cases for each format version it declares in its
 `python tools/conformance.py` is the reference implementation and runs in
 core CI, so the cases stay consistent with each other. `patterns.json` trees
 and all of `wire.json` and `tables.json` are written by Lean (`Pat.tree`,
-`tools/WireCases.lean`, `tools/TableCases.lean`), and CI fails if the committed files differ.
+`tools/WireCases.lean`, `tools/TableCases.lean`, `tools/StoreFacetsCases.lean`), and CI fails if the committed files differ.
 
 | File | Checks |
 | --- | --- |
@@ -16,6 +16,7 @@ and all of `wire.json` and `tables.json` are written by Lean (`Pat.tree`,
 | `wire.json` | Wire primitives: a JSON Schema as core exports it, an input as JSON text, and the JSON a codec writes back after reading it, or `error`. Covers whole numbers written `2.0` or `1e2`, string lengths in code points, decimal strings, instants at any offset written back in UTC, closed objects, absent versus `null`, tagged unions, duplicate keys and malformed text |
 | `tables.json` | Store adapters: neutral table descriptions (columns, named checks, keys, foreign keys with delete rules) and cases of inserts and deletes, each with the rows that result or the step refused and why (`check` with the check's id, `primary-key`, `unique`, `foreign-key`, `restrict`, `unknown-column`). A check the store can't enforce (by the adapter's declared `capabilities`) is enforced by the app's decoders, with the same outcome |
 | `evidence.json` | Reports: how evidence combines (`best`: a refutation wins, else the strongest piece; `all`: the weakest) and `tribrach.evidence.v1` reports with their overall level, each claim's key (`contract:<id>`, else `<section>/<subject>`) and keys used twice (`TR0601` in core). Reports validate against `schema/evidence.schema.json`. `diffs`: base and head reports with their `tribrach.evidence-diff.v1` (`schema/evidence-diff.schema.json`). `owners`: a `tribrach.owners.v1` file (last matching rule wins) with lookups, and `ownedDiff`, a diff naming owners and approvals |
+| `store-facets.json` | Store facets and linter imports: a neutral `tribrach.store-facets.v1` file (facets, a keyword catalog with server ranges, two made-up linters' report shapes and rule mappings), its `TR0811`/`TR0812` issues, statements with the catalog rules they match, and linter reports with the findings an importer reads, the `tribrach.evidence.v1` report it writes (a claim per facet the linter covers and file: refuted with a trace per finding, else tested) and the findings it can't map, or why the report can't be read. Facets files validate against `schema/store-facets.schema.json` |
 
 Outcome names are shared; diagnostic codes are each instrument's own
 (`TRG…` for Go, `TRS…` for Swift). Whatever the code, each diagnostic

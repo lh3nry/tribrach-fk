@@ -346,6 +346,18 @@ proves the stored rows keep the business invariants
 (`Parking.Store.persist_preserves`), and exports model and constraint cases
 in the `tables.json` format for an adapter to replay.
 
+**Facets and linters.** `Tribrach.StoreFacets` names the operational
+properties of a schema change (`tribrach.store-facets.v1`): whether it
+rewrites a table, the lock it takes, whether a constraint is validated in
+place, whether an index builds online, with the safer form when there is
+one. A keyword catalog gives facet values per statement when no database is
+at hand. Linter mappings say where a migration linter's report keeps each
+finding and which facets its rules are about, so `Linter.claims` turns the
+linter a project already runs into evidence: a claim per facet and file,
+refuted by a finding (`claimFor_refuted_iff`), tested otherwise. Core holds
+the format and neutral cases; facet content and real tools' mappings live
+in `tribrach-data`, and importers live in the instruments.
+
 ## Logic layer
 
 `Tribrach.Logic` is a small Datalog engine with "unless" (negated) atoms.
