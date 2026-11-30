@@ -285,7 +285,35 @@ takes the proof term itself, so a `proved` claim can't exist without one.
 A `Report` is sections of claims. `Report.main` prints Markdown for a pull
 request (a job summary or one comment) and `tribrach.evidence.v1` JSON.
 `ofCards` and `ofRaces` turn rule cards and interleaving searches into
-claims. Example: `examples/booking-race` (`lake exe report`,
+claims. A claim can name its contract (`Claim.about`, or
+`Claim.ofRevision` from a revision record, which is `unknown` when stale),
+with the revision and stamp; `Claim.key` matches claims across reports by
+contract id, or by section and subject (`TR0601` when two share a key).
+Printed reports carry `provenance`: the commit (`--commit` or `GITHUB_SHA`),
+the pinned core revision from `lake-manifest.json`, the Lean version and
+`--tool name=version`. Reports kept in the repository leave it out. The format is
+`schema/evidence.schema.json`; `tools/check_captures.py REPORT.json` also
+checks the two rules a schema can't say (the overall level is the weakest
+claim's, and keys are unique), and `tests/conformance/evidence.json`
+(written by `tools/EvidenceCases.lean`) records how levels combine,
+claims are keyed and reports compare.
+
+`lake exe report diff BASE.json HEAD.json` compares a pull request's report
+with its base branch's (`Evidence.diff`, `tribrach.evidence-diff.v1` with
+`--json`, schema `schema/evidence-diff.schema.json`). Each changed claim is
+`refuted` (newly), `weaker` or `stronger` by level, `revised` (the
+contract's revision or stamp changed), `removed` or `added`.
+`diff_reports_weaker` proves that every shared claim that got weaker has an
+entry saying so. `--fail-on weaker,refuted` makes it exit 1, so CI decides
+what blocks.
+
+An owners file (`tribrach.owners.v1`, `schema/owners.schema.json`) says who
+owns which contracts: each rule matches a contract id, a prefix ending in
+`*`, or `*` for everything, and the last match wins (`ownersOf_last`). With
+`--owners FILE` the diff names each entry's owners and lists in `approvals`
+the owners of every claim that got weaker, was refuted or removed, or whose
+contract was revised. Core only says who owns what; requiring their approval
+is the host's job. Example: `examples/booking-race` (`lake exe report`,
 [REPORT.md](../examples/booking-race/REPORT.md)). The migration readiness
 report (#35) is planned as sections of this format.
 ## Tables and store adapters
