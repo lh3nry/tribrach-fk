@@ -200,6 +200,9 @@ def check_exports():
         ("export-formats/exported/counter.manifest.json", manifest_problems, json.loads((out / "counter.manifest.json").read_text())),
         ("export-formats/exported/counter.vectors.json", vectors_problems, json.loads((out / "counter.vectors.json").read_text())),
         ("export-formats/exported/tribrach.graph.json", graph_problems, json.loads((out / "tribrach.graph.json").read_text())),
+        *[(f"parking-postgres/exported/{n}", check, json.loads((ROOT / "examples" / "parking-postgres" / "exported" / n).read_text()))
+          for n, check in (("parking.manifest.json", manifest_problems), ("parking.vectors.json", vectors_problems),
+                           ("tribrach.graph.json", graph_problems))],
         *[(f"dto-parking/exported/exchanges/{p.name}", exchanges_problems, json.loads(p.read_text()))
           for p in sorted((ROOT / "examples" / "dto-parking" / "exported" / "exchanges").glob("*.json"))],
         *[(f"dto-parking/exported/versions/{p.name}", versions_problems, json.loads(p.read_text()))
