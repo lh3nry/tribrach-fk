@@ -39,6 +39,7 @@ SCHEMAS = {
         "owners.schema.json",
         "store-plan.schema.json",
         "store-run.schema.json",
+        "store-dialect.schema.json",
         "readiness-spec.schema.json",
         "readiness.schema.json",
     )
@@ -68,6 +69,7 @@ EVIDENCE_DIFF = validator("evidence-diff.schema.json")
 OWNERS = validator("owners.schema.json")
 STORE_PLAN = validator("store-plan.schema.json")
 STORE_RUN = validator("store-run.schema.json")
+STORE_DIALECT = validator("store-dialect.schema.json")
 READINESS_SPEC = validator("readiness-spec.schema.json")
 READINESS = validator("readiness.schema.json")
 
@@ -179,6 +181,14 @@ def store_plan_problems(doc):
             if step["session"] not in c["sessions"]:
                 errs.append(f"case {c['id']} step {n} runs on unknown session {step['session']}")
     return errs
+
+
+def store_dialect_problems(doc):
+    errs = [e.message for e in STORE_DIALECT.iter_errors(doc)]
+    if errs:
+        return errs
+    from conformance import dialect_issues
+    return dialect_issues(doc)
 
 
 def readiness_spec_problems(doc):
@@ -295,6 +305,13 @@ def check_exports():
         *[(f"conformance/store-plan.json claim {c['id']}", lambda d: [e.message for e in EVIDENCE.iter_errors(d)],
            {"format": "tribrach.evidence.v1", "title": "t", "level": c["claim"]["level"], "sections": [{"name": "s", "claims": [c["claim"]]}]})
           for c in json.loads((ROOT / "tests" / "conformance" / "store-plan.json").read_text())["runs"]],
+        *[(f"conformance/store-dialect.json dialect {d['id']}",
+           (store_dialect_problems if d["id"] != "example.broken.v1" else schema_only(STORE_DIALECT)), d)
+          for d in json.loads((ROOT / "tests" / "conformance" / "store-dialect.json").read_text())["dialects"]],
+        ("conformance/store-dialect.json plan from the table suite", store_plan_problems,
+         json.loads((ROOT / "tests" / "conformance" / "store-dialect.json").read_text())["plan"]["plan"]),
+        *[(f"conformance/store-dialect.json render {c['id']} dialect", schema_only(STORE_DIALECT), c["dialect"])
+          for c in json.loads((ROOT / "tests" / "conformance" / "store-dialect.json").read_text())["render"]],
         *[(f"conformance/readiness.json spec {c['id']}", readiness_spec_problems, c["spec"])
           for c in json.loads((ROOT / "tests" / "conformance" / "readiness.json").read_text())["cases"]],
         *[(f"conformance/readiness.json report {c['id']}/{r['title']}", evidence_problems, r)
@@ -324,6 +341,7 @@ def main():
     failed |= check_goldens("owners", schema_only(OWNERS))
     failed |= check_goldens("store-plans", store_plan_problems)
     failed |= check_goldens("store-runs", schema_only(STORE_RUN))
+    failed |= check_goldens("store-dialects", store_dialect_problems)
     failed |= check_goldens("readiness-specs", readiness_spec_problems)
     failed |= check_goldens("readiness", readiness_problems)
     for path in sys.argv[1:]:
