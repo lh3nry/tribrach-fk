@@ -34,6 +34,15 @@ writes those sessions down and asks the same of the stored rows.
   deploy order (migration before the v2 writer, tolerant readers before
   either), that contract breaks any v1 writer still running and waits for
   a backfill, and that a whole-row v1 rewrite or a rollback drops answers.
+- `ParkingStore/Host.lean` writes, on every build, the files the language
+  instruments read: `exported/parking.manifest.json` links
+  `Parking.Store.persist` to the Go store function with its stamp (for
+  `go vet` with tribrach-go), and `exported/parking.vectors.json`
+  (`parking.store.v1`) replays the same requests as the model cases, giving
+  the reply and every stored session and authorization after each one.
+  `vectors_keep_invariants` proves every state in them keeps the
+  invariants. One set of scenarios feeds both the SQL replay and the code
+  replay, so they can't disagree about what correct means.
 - `lake exe report` writes [REPORT.md](REPORT.md). Proofs are `proved`, the
   checks on the exported cases are `checked`, and what a real database does
   is `unknown` until a store adapter replays the cases. The PostgreSQL

@@ -1,6 +1,8 @@
 """Validate format goldens: everything in tests/<kind>/valid must pass and
 everything in tests/<kind>/invalid must fail, for captures, feedback reports,
-triage results, manifests, vectors, exchanges and version cases. Also checks the committed outputs of
+triage results, manifests, vectors, exchanges, version cases,
+evidence reports and owners files. Evidence reports and diffs named on the command line are checked too
+(python tools/check_captures.py REPORT.json). Also checks the committed outputs of
 the feedback-sources and export-formats examples against their schemas."""
 
 import json
@@ -30,6 +32,9 @@ SCHEMAS = {
         "refresh.schema.json",
         "exchanges.schema.json",
         "versions.schema.json",
+        "evidence.schema.json",
+        "evidence-diff.schema.json",
+        "owners.schema.json",
     )
 }
 REGISTRY = Registry().with_resources(
@@ -52,6 +57,9 @@ GRAPH = validator("graph.schema.json")
 REFRESH = validator("refresh.schema.json")
 EXCHANGES = validator("exchanges.schema.json")
 VERSIONS = validator("versions.schema.json")
+EVIDENCE = validator("evidence.schema.json")
+EVIDENCE_DIFF = validator("evidence-diff.schema.json")
+OWNERS = validator("owners.schema.json")
 
 
 def problems(capture):
@@ -132,6 +140,24 @@ def versions_problems(doc):
     return errs
 
 
+def evidence_problems(doc):
+    """tribrach.evidence.v1: the schema, the overall level is the weakest
+    claim's (Level.all; proved with no claims), and claim keys are unique
+    (Claim.key)."""
+    errs = [e.message for e in EVIDENCE.iter_errors(doc)]
+    if errs:
+        return errs
+    order = EVIDENCE.schema["$defs"]["level"]["enum"]
+    claims = [(s["name"], c) for s in doc["sections"] for c in s["claims"]]
+    weakest = min((c["level"] for _, c in claims), key=order.index, default="proved")
+    if doc["level"] != weakest:
+        errs.append(f"overall level {doc['level']} but the weakest claim is {weakest}")
+    keys = [f"contract:{c['contract']}" if "contract" in c else f"{n}/{c['subject']}" for n, c in claims]
+    for k in sorted({k for k in keys if keys.count(k) > 1}):
+        errs.append(f"TR0601 two claims share the key {k}")
+    return errs
+
+
 def schema_only(v):
     return lambda doc: [e.message for e in v.iter_errors(doc)]
 
@@ -174,10 +200,21 @@ def check_exports():
         ("export-formats/exported/counter.manifest.json", manifest_problems, json.loads((out / "counter.manifest.json").read_text())),
         ("export-formats/exported/counter.vectors.json", vectors_problems, json.loads((out / "counter.vectors.json").read_text())),
         ("export-formats/exported/tribrach.graph.json", graph_problems, json.loads((out / "tribrach.graph.json").read_text())),
+        *[(f"parking-postgres/exported/{n}", check, json.loads((ROOT / "examples" / "parking-postgres" / "exported" / n).read_text()))
+          for n, check in (("parking.manifest.json", manifest_problems), ("parking.vectors.json", vectors_problems),
+                           ("tribrach.graph.json", graph_problems))],
         *[(f"dto-parking/exported/exchanges/{p.name}", exchanges_problems, json.loads(p.read_text()))
           for p in sorted((ROOT / "examples" / "dto-parking" / "exported" / "exchanges").glob("*.json"))],
         *[(f"dto-parking/exported/versions/{p.name}", versions_problems, json.loads(p.read_text()))
           for p in sorted((ROOT / "examples" / "dto-parking" / "exported" / "versions").glob("*.json"))],
+        *[(f"conformance/evidence.json report {c['id']}", lambda d: [e for e in evidence_problems(d) if not e.startswith("TR0601")], c["report"])
+          for c in json.loads((ROOT / "tests" / "conformance" / "evidence.json").read_text())["reports"]],
+        *[(f"conformance/evidence.json diff {c['id']}", schema_only(EVIDENCE_DIFF), c["expect"])
+          for c in json.loads((ROOT / "tests" / "conformance" / "evidence.json").read_text())["diffs"]],
+        ("conformance/evidence.json owners file", schema_only(OWNERS),
+         json.loads((ROOT / "tests" / "conformance" / "evidence.json").read_text())["owners"]["file"]),
+        ("conformance/evidence.json diff with owners", schema_only(EVIDENCE_DIFF),
+         json.loads((ROOT / "tests" / "conformance" / "evidence.json").read_text())["ownedDiff"]["expect"]),
         ("conformance/replay.json vectors", vectors_problems, json.loads((ROOT / "tests" / "conformance" / "replay.json").read_text())["vectors"]),
     ]
     for name, check, doc in docs:
@@ -197,6 +234,13 @@ def main():
     failed |= check_goldens("refresh", schema_only(REFRESH))
     failed |= check_goldens("exchanges", exchanges_problems)
     failed |= check_goldens("versions", versions_problems)
+    failed |= check_goldens("evidence", evidence_problems)
+    failed |= check_goldens("owners", schema_only(OWNERS))
+    for path in sys.argv[1:]:
+        doc = json.loads(pathlib.Path(path).read_text())
+        errs = (schema_only(EVIDENCE_DIFF) if doc.get("format") == "tribrach.evidence-diff.v1" else evidence_problems)(doc)
+        print(f"{'ok  ' if not errs else 'FAIL'} {path}{' (' + errs[0] + ')' if errs else ''}")
+        failed |= bool(errs)
     failed |= check_outputs()
     failed |= check_exports()
     sys.exit(1 if failed else 0)

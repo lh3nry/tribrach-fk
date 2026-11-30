@@ -1,5 +1,6 @@
 import ParkingStore.Model
 import ParkingStore.Tables
+import ParkingStore.Host
 
 /-!
 # `lake exe export`: the parking tables and cases
@@ -40,20 +41,9 @@ structure Case where
 def modelCase (id about : String) (reqs : List (Env × StartRequest)) : Case :=
   { id, about, steps := stepsOf reqs, model := some (runAll reqs).2 }
 
-def modelCases : List Case := [
-  modelCase "model.three-zones" "a session in each zone, each with its own authorization"
-    [(env "s-1001" "auth-1", ⟨"A1", "AB12CD", 60⟩), (env "s-1002" "auth-2", ⟨"B2", "EV42XYZ9", 240⟩),
-     (env "s-1003" "auth-3", ⟨"C3", "ZZ", 15⟩)],
-  modelCase "model.declined" "a declined card stores nothing"
-    [(env "s-1001" "auth-1" false, ⟨"A1", "AB12CD", 60⟩)],
-  modelCase "model.unknown-zone" "a zone with no rate stores nothing"
-    [(env "s-1001" "auth-1", ⟨"Z9", "AB12CD", 60⟩)],
-  modelCase "model.same-session-id" "a second request given an id already stored is rejected and stores nothing"
-    [(env "s-1001" "auth-1", ⟨"A1", "AB12CD", 60⟩), (env "s-1001" "auth-2", ⟨"B2", "CD34EF", 30⟩)],
-  modelCase "model.same-authorization" "an authorization id already stored is rejected and stores nothing"
-    [(env "s-1001" "auth-1", ⟨"A1", "AB12CD", 60⟩), (env "s-1002" "auth-1", ⟨"A1", "AB12CD", 60⟩)],
-  modelCase "model.longest-at-the-last-instant" "the longest session ending at the last second a column holds"
-    [(env "s-1001" "auth-1" (at_ := instantMax - 60 * 240), ⟨"A1", "AB12CD", 240⟩)]]
+/-- The same scenarios the host vectors replay (`Parking.Host.scenarios`). -/
+def modelCases : List Case :=
+  Parking.Host.scenarios.map fun (id, about, qs) => modelCase id about (qs.map fun q => (q.env, q.request))
 
 def put (r : Row) (c : String) (v : Value) : Row := r.map (fun p => if p.1 == c then (c, v) else p)
 
