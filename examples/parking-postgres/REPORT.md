@@ -1,6 +1,6 @@
 # Verification report: persisted parking sessions
 
-Overall: **unknown** (the weakest claim decides). 16 proved, 4 checked, 3 assumed, 7 unknown.
+Overall: **unknown** (the weakest claim decides). 22 proved, 8 checked, 5 assumed, 8 unknown.
 
 ## Model (Lean)
 
@@ -18,6 +18,33 @@ Overall: **unknown** (the weakest claim decides). 16 proved, 4 checked, 3 assume
 | --- | --- | --- |
 | CHECKED | On every model case, the reference store ends with exactly the model's rows. | lake exe export (6 model cases) |
 | CHECKED | Every inserted row's table checks agree with its wire type's Ty.check. | lake exe export (39 rows in 19 cases) |
+
+## Backfill under concurrent writes: bounded search
+
+| Evidence | Claim | Source |
+| --- | --- | --- |
+| CHECKED | Bounded search finds a violation in the naive (no version guard, version 1 writers still running) design: insert(3600), read, extend(0, 7200), write | Parking.Backfill.search (198 sequences of up to 7 ops, chunks of 1) |
+| CHECKED | Bounded search finds a violation in the version guard only (version 1 writers still running) design: insert(3600), read, write, extend(0, 7200) | Parking.Backfill.search (202 sequences of up to 7 ops, chunks of 1) |
+| CHECKED | Bounded search finds a violation in the dual writes only (no version guard) design: insert(3600), read, extend(0, 7200), write | Parking.Backfill.search (198 sequences of up to 7 ops, chunks of 1) |
+| CHECKED | Bounded search finds no violation in the guarded (dual writes and a version guard) design. | Parking.Backfill.search (65189 sequences of up to 7 ops, chunks of 1) |
+
+## Backfill under concurrent writes: safety (Lean)
+
+| Evidence | Claim | Source |
+| --- | --- | --- |
+| PROVED | With dual writes and a version-guarded UPDATE, every application write, backfill step, crash and retried chunk keeps each row's new column empty or exactly f(old), and filled below the marker. Proved for any per-row transformation f. | theorem `Parking.Backfill.step_preserves` |
+| PROVED | As a relational model, every allowed trace keeps that invariant (Tribrach.trace_preserves). | theorem `Parking.Backfill.model_preserves` |
+| PROVED | Once the marker passes every id, the table is validated: every row's new column is f(old). | theorem `Parking.Backfill.complete_of_marker` |
+| PROVED | In the naive design, an extension between a chunk's read and its write is overwritten with the old length. | theorem `Parking.Backfill.naive_lost_update` |
+| PROVED | In the naive design, the marker can pass every id it saw while a later row has no value. | theorem `Parking.Backfill.naive_marker_lies` |
+
+## Backfill under concurrent writes: progress
+
+| Evidence | Claim | Source |
+| --- | --- | --- |
+| PROVED | If the worker runs whole chunks often enough, the marker passes every id within as many chunks as there are rows left, and the table is validated. | theorem `Parking.Backfill.finish` |
+| ASSUMED | The worker eventually runs whole chunks, and the application doesn't keep inserting faster than it backfills. Nothing here says when. | assumption of Parking.Backfill.finish |
+| ASSUMED | Ids only grow, each step is one transaction, every application write bumps the row's version, and the validation query runs before the column is made required. | assumptions of Parking.Backfill; the PostgreSQL fixture (tribrach-data) tests the conflicting writes |
 
 ## Crash recovery: the naive design (Lean)
 
@@ -69,6 +96,7 @@ Overall: **unknown** (the weakest claim decides). 16 proved, 4 checked, 3 assume
 
 | Evidence | Claim | Source |
 | --- | --- | --- |
+| UNKNOWN | On PostgreSQL, a chunk's UPDATE racing an application write loses the write without a version guard and keeps it with one, and an interrupted backfill resumes from its marker. | the backfill fixture in tribrach-data |
 | UNKNOWN | A real database reaches the same rows, or refuses the same step for the same reason, on every case. | replay exported/parking.tables.json with a store adapter (tribrach-data) |
 | UNKNOWN | A real database reaches the same rows on every crash schedule and refuses both faulty writes. | replay exported/parking-recovery.tables.json with a store adapter (tribrach-data) |
 | UNKNOWN | A real database migrates the same way, or refuses the same step for the same reason, on every migration case. | replay exported/parking-migrate.tables.json with a store adapter (tribrach-data) |
