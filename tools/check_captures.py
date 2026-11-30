@@ -252,6 +252,8 @@ def check_exports():
         *[(f"conformance/store-dialect.json dialect {d['id']}",
            (store_dialect_problems if d["id"] != "example.broken.v1" else schema_only(STORE_DIALECT)), d)
           for d in json.loads((ROOT / "tests" / "conformance" / "store-dialect.json").read_text())["dialects"]],
+        ("conformance/store-dialect.json plan from the table suite", store_plan_problems,
+         json.loads((ROOT / "tests" / "conformance" / "store-dialect.json").read_text())["plan"]["plan"]),
         *[(f"conformance/store-dialect.json render {c['id']} dialect", schema_only(STORE_DIALECT), c["dialect"])
           for c in json.loads((ROOT / "tests" / "conformance" / "store-dialect.json").read_text())["render"]],
         ("conformance/replay.json vectors", vectors_problems, json.loads((ROOT / "tests" / "conformance" / "replay.json").read_text())["vectors"]),

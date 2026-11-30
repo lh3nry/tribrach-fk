@@ -121,6 +121,13 @@
         "unique",
         "foreignKey",
         "check",
+        "insert",
+        "delete",
+        "select",
+        "param",
+        "keyEq",
+        "orderBy",
+        "orderText",
         "listSep",
         "conj",
         "boolFalse",
@@ -149,6 +156,27 @@
           "type": "string"
         },
         "check": {
+          "type": "string"
+        },
+        "insert": {
+          "type": "string"
+        },
+        "delete": {
+          "type": "string"
+        },
+        "select": {
+          "type": "string"
+        },
+        "param": {
+          "type": "string"
+        },
+        "keyEq": {
+          "type": "string"
+        },
+        "orderBy": {
+          "type": "string"
+        },
+        "orderText": {
           "type": "string"
         },
         "listSep": {

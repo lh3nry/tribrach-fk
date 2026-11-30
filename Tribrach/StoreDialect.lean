@@ -52,7 +52,15 @@ structure Types where
 * `primaryKey`, `unique`: `{name}`, `{columns}`;
 * `foreignKey`: `{name}`, `{columns}`, `{refTable}`, `{refColumns}`,
   `{onDelete}`;
-* `check`: `{name}`, `{expr}`.
+* `check`: `{name}`, `{expr}`;
+* `insert`: `{table}`, `{columns}`, `{values}` (parameters);
+* `delete`: `{table}`, `{key}` (`keyEq` for each key column, joined by
+  `conj`);
+* `select`: `{table}`, `{columns}`, `{order}` (`orderBy`, or `orderText` for
+  a text column, for each primary key column, joined by `listSep`);
+* `param`: `{n}`, the parameter's number from 1; `keyEq`: `{column}`,
+  `{param}`; `orderBy`, `orderText`: `{column}`. Text keys sort by code
+  point, so `orderText` asks the store for that order.
 
 Column lists are joined by `listSep`, parts of one check by `conj`. -/
 structure Templates where
@@ -64,6 +72,13 @@ structure Templates where
   unique : String
   foreignKey : String
   check : String
+  insert : String
+  delete : String
+  select : String
+  param : String
+  keyEq : String
+  orderBy : String
+  orderText : String
   listSep : String
   conj : String
   boolFalse : String
@@ -351,6 +366,13 @@ def issues (d : StoreDialect) : List String :=
     ("templates.unique", t.unique, ["name", "columns"]),
     ("templates.foreignKey", t.foreignKey, ["name", "columns", "refTable", "refColumns", "onDelete"]),
     ("templates.check", t.check, ["name", "expr"]),
+    ("templates.insert", t.insert, ["table", "columns", "values"]),
+    ("templates.delete", t.delete, ["table", "key"]),
+    ("templates.select", t.select, ["table", "columns", "order"]),
+    ("templates.param", t.param, ["n"]),
+    ("templates.keyEq", t.keyEq, ["column", "param"]),
+    ("templates.orderBy", t.orderBy, ["column"]),
+    ("templates.orderText", t.orderText, ["column"]),
     ("naming.primaryKey", d.naming.primaryKey, ["table"]),
     ("naming.unique", d.naming.unique, ["table", "n"]),
     ("naming.foreignKey", d.naming.foreignKey, ["table", "n"]),

@@ -771,7 +771,10 @@ DIALECT_PLACEHOLDERS = {
     ("templates", "createTable"): ["table", "items"], ("templates", "column"): ["column", "type", "notNull"],
     ("templates", "primaryKey"): ["name", "columns"], ("templates", "unique"): ["name", "columns"],
     ("templates", "foreignKey"): ["name", "columns", "refTable", "refColumns", "onDelete"],
-    ("templates", "check"): ["name", "expr"], ("naming", "primaryKey"): ["table"], ("naming", "unique"): ["table", "n"],
+    ("templates", "check"): ["name", "expr"], ("templates", "insert"): ["table", "columns", "values"],
+    ("templates", "delete"): ["table", "key"], ("templates", "select"): ["table", "columns", "order"],
+    ("templates", "param"): ["n"], ("templates", "keyEq"): ["column", "param"], ("templates", "orderBy"): ["column"],
+    ("templates", "orderText"): ["column"], ("naming", "primaryKey"): ["table"], ("naming", "unique"): ["table", "n"],
     ("naming", "foreignKey"): ["table", "n"], ("naming", "check"): ["table", "n"], ("naming", "notNull"): ["table", "column"],
 }
 
@@ -788,7 +791,8 @@ def dialect_issues(d):
     if "pattern" in ch:
         slots.append(("checks.pattern.expr", ch["pattern"]["expr"], ["column", "regex"]))
     order = ["templates.createTable", "templates.column", "templates.primaryKey", "templates.unique", "templates.foreignKey",
-             "templates.check", "naming.primaryKey", "naming.unique", "naming.foreignKey", "naming.check", "naming.notNull",
+             "templates.check", "templates.insert", "templates.delete", "templates.select", "templates.param",
+             "templates.keyEq", "templates.orderBy", "templates.orderText", "naming.primaryKey", "naming.unique", "naming.foreignKey", "naming.check", "naming.notNull",
              "checks.range.min", "checks.range.max", "checks.length.min", "checks.length.max", "checks.multipleOf",
              "checks.pattern.expr", "checks.oneOf", "checks.equals"]
     slots.sort(key=lambda s: order.index(s[0]))

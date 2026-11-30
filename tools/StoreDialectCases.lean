@@ -1,4 +1,5 @@
-import Tribrach.StoreDialect
+import Tribrach.StorePlanGen
+import Tribrach.TableSuite
 
 /-!
 Writes and checks `tests/conformance/store-dialect.json`: how
@@ -84,6 +85,9 @@ def full : StoreDialect := {
     unique := "CONSTRAINT {name} UNIQUE ({columns})"
     foreignKey := "CONSTRAINT {name} FOREIGN KEY ({columns}) REFERENCES {refTable} ({refColumns}) ON DELETE {onDelete}"
     check := "CONSTRAINT {name} CHECK ({expr})"
+    insert := "INSERT INTO {table} ({columns}) VALUES ({values})", delete := "DELETE FROM {table} WHERE {key}"
+    select := "SELECT {columns} FROM {table} ORDER BY {order}", param := "${n}", keyEq := "{column} = {param}"
+    orderBy := "{column}", orderText := "{column} COLLATE BINARY"
     listSep := ", ", conj := " AND ", boolFalse := "FALSE", boolTrue := "TRUE" }
   onDelete := { restrict := "RESTRICT", cascade := some "CASCADE", setNull := some "SET NULL" }
   naming := {
@@ -152,6 +156,16 @@ def refusalJson : Option Refusal → Json
   | some r => StoreDialect.refusalJson r
   | none => .null
 
+/-! ## A plan from the table suite -/
+
+def suitePlan : Except String StorePlan.Plan :=
+  full.planOf TableSuite.tables (TableSuite.cases.map fun c => (c.id, c.about, c.steps))
+    { section_ := "Store", subject := "example tables", statement := "the store keeps the table rules as core does" }
+    (source := some "tests/conformance/tables.json")
+
+#guard suitePlan.toBool
+#guard (suitePlan.toOption.map (·.cases.length)) == some TableSuite.cases.length
+
 def file : Json := Json.mkObj [
   ("format", Json.str "tribrach.conformance.store-dialect.v1"),
   ("about", Json.str "Store dialects (tribrach.store-dialect.v1) and the reference renderer (Tribrach.StoreDialect). Templates are filled in one pass: {key} becomes its value, values are not scanned again, and an unknown {key} stays as written. Names and string literals are quoted as start + text with every stop replaced by escape + stop. Per table, in order: checks split by Table.split with the dialect's capabilities (not-null, keys, and each check kind the dialect gives; a pattern by name; cascade and setNull when the delete rule is given); columns (notNull filled when the table's not-null check goes to the store), then the primary key, unique keys, foreign keys and the store's other checks, numbered from 1 per kind, joined by itemSep into createTable. Range and length bounds that are present are joined by conj. Names: each not-null check, then primary key, unique keys, foreign keys (foreign-key detail '<cols>-><table>', plus restrict detail '<table>.<cols>-><table>' when the rule is restrict) and checks (detail the check id). app lists the ids of checks left to the app. A refusal is read from the first error whose code matches and whose on is the operation or any; with lookup, the detail is the named constraint's refusal for that reason, and there is none if the name or reason is unknown; without lookup, the detail is the name. Written by tools/StoreDialectCases.lean."),
@@ -165,7 +179,9 @@ def file : Json := Json.mkObj [
   ("refusals", Json.mkObj [("dialect", Json.str full.id), ("render", Json.str "full"),
     ("cases", Json.arr (refusalCases.map fun (cid, about, op, code, name) => Json.mkObj [("id", Json.str cid),
       ("about", Json.str about), ("op", Json.str op), ("code", Json.str code), ("name", Json.str name),
-      ("expect", refusalJson (full.refusal rendered op code name))]).toArray)])]
+      ("expect", refusalJson (full.refusal rendered op code name))]).toArray)]),
+  ("plan", Json.mkObj [("about", Json.str "tools/StoreDialectCases.lean runs StoreDialect.planOf with the full dialect on the table suite (Tribrach.TableSuite, the cases in tables.json): a step core accepts is ok; the step core refuses is refused with the code and constraint the dialect reports for it, ending the case; a step refused by a check the app enforces is ok in the store, ending the case; a case core finishes ends with a query per table giving core's rows, every column, sorted by primary key."),
+    ("plan", match suitePlan with | .ok p => p.toJson | .error e => Json.mkObj [("error", Json.str e)])])]
 
 -- The renderer refuses what it must and reads refusals back.
 #guard (renderCases.map fun (_, _, d, ts) => (d.render ts).toBool) == [true, true, false, false]

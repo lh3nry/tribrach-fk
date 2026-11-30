@@ -17,3 +17,5 @@ import Tribrach.Version
 import Tribrach.Table
 import Tribrach.StorePlan
 import Tribrach.StoreDialect
+import Tribrach.TableSuite
+import Tribrach.StorePlanGen
