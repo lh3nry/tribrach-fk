@@ -570,6 +570,173 @@ def evidence_diff(base, head, rules=None):
     return out
 
 
+def fill(tmpl, vals):
+    """Fill {key} placeholders in one pass; unknown keys stay as written."""
+    parts = tmpl.split("{")
+    out = parts[0]
+    for part in parts[1:]:
+        if "}" in part:
+            k, rest = part.split("}", 1)
+            if k in vals:
+                out += vals[k] + rest
+                continue
+        out += "{" + part
+    return out
+
+
+def placeholders(tmpl):
+    return [p.split("}", 1)[0] for p in tmpl.split("{")[1:] if "}" in p]
+
+
+def quote(q, s):
+    return q["start"] + s.replace(q["stop"], q["escape"]) + q["stop"]
+
+
+class DialectError(Exception):
+    pass
+
+
+def need(what, v):
+    if v is None:
+        raise DialectError(f"dialect has no {what}")
+    return v
+
+
+def dialect_caps(d):
+    ch, od = d["checks"], d["onDelete"]
+    caps = {"notNull", "primaryKey", "unique", "foreignKey"}
+    caps |= {k for k in ("range", "length", "multipleOf", "oneOf", "equals") if k in ch}
+    caps |= {k for k in ("cascade", "setNull") if k in od}
+    caps |= {f"pattern:{n}" for n in ch.get("pattern", {}).get("names", [])}
+    return caps
+
+
+def literal(d, v):
+    if isinstance(v, bool):
+        return d["templates"]["boolTrue" if v else "boolFalse"]
+    if isinstance(v, int):
+        return str(v)
+    if isinstance(v, str):
+        return quote(d["literal"], v)
+    raise DialectError(f"no literal for {json.dumps(v, separators=(',', ':'))}")
+
+
+def check_expr(d, c):
+    col, ch, t = quote(d["ident"], c["column"]), d["checks"], d["templates"]
+    kind = c["kind"]
+    if kind in ("range", "length"):
+        b = need(kind, ch.get(kind))
+        parts = ([fill(b["min"], {"column": col, "min": str(c["min"])})] if "min" in c else []) + \
+                ([fill(b["max"], {"column": col, "max": str(c["max"])})] if "max" in c else [])
+        if not parts:
+            raise DialectError(f"check on {col} bounds nothing")
+        return t["conj"].join(parts)
+    if kind == "multipleOf":
+        return fill(need(kind, ch.get(kind)), {"column": col, "n": str(c["n"])})
+    if kind == "pattern":
+        return fill(need(kind, ch.get(kind))["expr"], {"column": col, "regex": quote(d["literal"], c["regex"])})
+    if kind == "oneOf":
+        return fill(need(kind, ch.get(kind)), {"column": col, "values": t["listSep"].join(quote(d["literal"], v) for v in c["values"])})
+    if kind == "equals":
+        tmpl = need(kind, ch.get(kind))
+        return fill(tmpl, {"column": col, "value": literal(d, c["value"])})
+    raise DialectError(f"{kind} is not a store check")
+
+
+def name_of(d, tmpl, vals):
+    n = fill(tmpl, vals)
+    m = d["naming"].get("maxLength")
+    if m is not None and len(n.encode()) > m:
+        raise DialectError(f"name {n} is longer than {m} bytes")
+    return n
+
+
+def render_table(d, t):
+    caps = dialect_caps(d)
+    store = [c for c in t["checks"] if c["needs"] in caps]
+    app = [c["id"] for c in t["checks"] if c["needs"] not in caps]
+    q, tm, nm = (lambda s: quote(d["ident"], s)), d["templates"], d["naming"]
+    cols = lambda cs: tm["listSep"].join(q(c) for c in cs)
+    not_null = [c["column"] for c in store if c["kind"] == "notNull"]
+    items = [fill(tm["column"], {"column": q(c["name"]), "type": d["types"][c["kind"]],
+                                 "notNull": tm["notNull"] if c["name"] in not_null else ""}) for c in t["columns"]]
+    names = [{"name": fill(nm["notNull"], {"table": t["name"], "column": c}), "table": t["name"],
+              "refusals": [{"reason": "check", "detail": f"{t['name']}.{c}.notNull"}]} for c in not_null]
+    named = lambda n, rs: names.append({"name": n, "table": t["name"], "refusals": rs})
+    if t["primaryKey"]:
+        n = name_of(d, nm["primaryKey"], {"table": t["name"]})
+        items.append(fill(tm["primaryKey"], {"name": q(n), "columns": cols(t["primaryKey"])}))
+        named(n, [{"reason": "primary-key", "detail": ",".join(t["primaryKey"])}])
+    for i, u in enumerate(t["unique"], 1):
+        n = name_of(d, nm["unique"], {"table": t["name"], "n": str(i)})
+        items.append(fill(tm["unique"], {"name": q(n), "columns": cols(u)}))
+        named(n, [{"reason": "unique", "detail": ",".join(u)}])
+    for i, fk in enumerate(t["foreignKeys"], 1):
+        n = name_of(d, nm["foreignKey"], {"table": t["name"], "n": str(i)})
+        rule = fk["onDelete"]
+        od = d["onDelete"]["restrict"] if rule == "restrict" else need(f"{rule} delete rule", d["onDelete"].get(rule))
+        items.append(fill(tm["foreignKey"], {"name": q(n), "columns": cols(fk["columns"]), "refTable": q(fk["table"]),
+                                             "refColumns": cols(fk["refColumns"]), "onDelete": od}))
+        k = ",".join(fk["columns"])
+        named(n, [{"reason": "foreign-key", "detail": f"{k}->{fk['table']}"}] +
+              ([{"reason": "restrict", "detail": f"{t['name']}.{k}->{fk['table']}"}] if rule == "restrict" else []))
+    for i, c in enumerate([c for c in store if c["kind"] != "notNull"], 1):
+        n = name_of(d, nm["check"], {"table": t["name"], "n": str(i)})
+        items.append(fill(tm["check"], {"name": q(n), "expr": check_expr(d, c)}))
+        named(n, [{"reason": "check", "detail": c["id"]}])
+    return fill(tm["createTable"], {"table": q(t["name"]), "items": tm["itemSep"].join(items)}), names, app
+
+
+def render(d, tables):
+    try:
+        parts = [render_table(d, t) for t in tables]
+    except DialectError as e:
+        return {"error": str(e)}
+    return {"setup": [p[0] for p in parts], "names": [n for p in parts for n in p[1]], "app": [a for p in parts for a in p[2]]}
+
+
+def dialect_refusal(d, rendered, op, code, name):
+    named = next((n for n in rendered["names"] if n["name"] == name), None)
+    for e in d["errors"]:
+        if e["code"] != code or e.get("on", "any") not in ("any", op):
+            continue
+        if not e.get("lookup", True):
+            return {"reason": e["reason"], "detail": name}
+        r = next((r for r in (named or {}).get("refusals", []) if r["reason"] == e["reason"]), None)
+        if r:
+            return r
+    return None
+
+
+DIALECT_PLACEHOLDERS = {
+    ("templates", "createTable"): ["table", "items"], ("templates", "column"): ["column", "type", "notNull"],
+    ("templates", "primaryKey"): ["name", "columns"], ("templates", "unique"): ["name", "columns"],
+    ("templates", "foreignKey"): ["name", "columns", "refTable", "refColumns", "onDelete"],
+    ("templates", "check"): ["name", "expr"], ("naming", "primaryKey"): ["table"], ("naming", "unique"): ["table", "n"],
+    ("naming", "foreignKey"): ["table", "n"], ("naming", "check"): ["table", "n"], ("naming", "notNull"): ["table", "column"],
+}
+
+
+def dialect_issues(d):
+    slots = [(f"{a}.{b}", d[a][b], keys) for (a, b), keys in DIALECT_PLACEHOLDERS.items()]
+    ch = d["checks"]
+    for k in ("range", "length"):
+        if k in ch:
+            slots += [(f"checks.{k}.min", ch[k]["min"], ["column", "min"]), (f"checks.{k}.max", ch[k]["max"], ["column", "max"])]
+    for k, extra in (("multipleOf", "n"), ("oneOf", "values"), ("equals", "value")):
+        if k in ch:
+            slots.append((f"checks.{k}", ch[k], ["column", extra]))
+    if "pattern" in ch:
+        slots.append(("checks.pattern.expr", ch["pattern"]["expr"], ["column", "regex"]))
+    order = ["templates.createTable", "templates.column", "templates.primaryKey", "templates.unique", "templates.foreignKey",
+             "templates.check", "naming.primaryKey", "naming.unique", "naming.foreignKey", "naming.check", "naming.notNull",
+             "checks.range.min", "checks.range.max", "checks.length.min", "checks.length.max", "checks.multipleOf",
+             "checks.pattern.expr", "checks.oneOf", "checks.equals"]
+    slots.sort(key=lambda s: order.index(s[0]))
+    return [f"TR0801 dialect {d['id']}: {w} names {{{k}}}, which it is never given"
+            for w, tmpl, keys in slots for k in placeholders(tmpl) if k not in keys]
+
+
 def report(label, got, want):
     ok = got == want
     print(f"{'ok  ' if ok else 'FAIL'} {label}")
@@ -622,6 +789,17 @@ def main():
         failed |= report(f"evidence: owners of {c['contract']}", owners_of(rules, c["contract"]), c["owners"])
     od = ev["ownedDiff"]
     failed |= report("evidence: diff with owners", evidence_diff(od["base"], od["head"], rules), od["expect"])
+    sd = json.loads((CASES / "store-dialect.json").read_text())
+    by_name = {t["name"]: t for t in sd["tables"]}
+    for d, i in zip(sd["dialects"], sd["issues"]):
+        failed |= report(f"store-dialect: issues {d['id']}", dialect_issues(d), i["issues"])
+    for c in sd["render"]:
+        failed |= report(f"store-dialect: render {c['id']}", render(c["dialect"], [by_name[n] for n in c["tables"]]), c["expect"])
+    rf = sd["refusals"]
+    d = next(x for x in sd["dialects"] if x["id"] == rf["dialect"])
+    rendered = next(c for c in sd["render"] if c["id"] == rf["render"])["expect"]
+    for c in rf["cases"]:
+        failed |= report(f"store-dialect: refusal {c['id']}", dialect_refusal(d, rendered, c["op"], c["code"], c["name"]), c["expect"])
     sys.exit(1 if failed else 0)
 
 

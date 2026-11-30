@@ -346,6 +346,17 @@ proves the stored rows keep the business invariants
 (`Parking.Store.persist_preserves`), and exports model and constraint cases
 in the `tables.json` format for an adapter to replay.
 
+**Dialects.** `Tribrach.StoreDialect` says how one store spells tables, as
+data (`tribrach.store-dialect.v1`): a type per column kind, statement
+templates with `{key}` placeholders, quoting, constraint names, the
+expression for each check kind the store enforces natively, error codes
+mapped to core's refusal reasons, and the query for each run-plan probe.
+`render` turns tables into setup SQL, the names a store will report, and the
+checks left to the app; `plan_iff` proves the store's and the app's checks
+together accept exactly the table's rows. `refusal` reads a store's code and
+constraint name back as core's refusal. Core holds the format, the renderer
+and neutral cases; real stores' dialects live in `tribrach-data`.
+
 ## Logic layer
 
 `Tribrach.Logic` is a small Datalog engine with "unless" (negated) atoms.

@@ -32,6 +32,8 @@ jobs:
         run: lake env lean tools/EvidenceChecks.lean
       - name: Evidence conformance cases match Tribrach.Evidence
         run: lake env lean --run tools/EvidenceCases.lean
+      - name: Store dialect conformance cases match Tribrach.StoreDialect
+        run: lake env lean --run tools/StoreDialectCases.lean
       - name: Build examples
         run: |
           for d in examples/*/; do

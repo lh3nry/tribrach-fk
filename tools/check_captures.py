@@ -35,6 +35,7 @@ SCHEMAS = {
         "evidence.schema.json",
         "evidence-diff.schema.json",
         "owners.schema.json",
+        "store-dialect.schema.json",
     )
 }
 REGISTRY = Registry().with_resources(
@@ -60,6 +61,7 @@ VERSIONS = validator("versions.schema.json")
 EVIDENCE = validator("evidence.schema.json")
 EVIDENCE_DIFF = validator("evidence-diff.schema.json")
 OWNERS = validator("owners.schema.json")
+STORE_DIALECT = validator("store-dialect.schema.json")
 
 
 def problems(capture):
@@ -158,6 +160,14 @@ def evidence_problems(doc):
     return errs
 
 
+def store_dialect_problems(doc):
+    errs = [e.message for e in STORE_DIALECT.iter_errors(doc)]
+    if errs:
+        return errs
+    from conformance import dialect_issues
+    return dialect_issues(doc)
+
+
 def schema_only(v):
     return lambda doc: [e.message for e in v.iter_errors(doc)]
 
@@ -215,6 +225,11 @@ def check_exports():
          json.loads((ROOT / "tests" / "conformance" / "evidence.json").read_text())["owners"]["file"]),
         ("conformance/evidence.json diff with owners", schema_only(EVIDENCE_DIFF),
          json.loads((ROOT / "tests" / "conformance" / "evidence.json").read_text())["ownedDiff"]["expect"]),
+        *[(f"conformance/store-dialect.json dialect {d['id']}",
+           (store_dialect_problems if d["id"] != "example.broken.v1" else schema_only(STORE_DIALECT)), d)
+          for d in json.loads((ROOT / "tests" / "conformance" / "store-dialect.json").read_text())["dialects"]],
+        *[(f"conformance/store-dialect.json render {c['id']} dialect", schema_only(STORE_DIALECT), c["dialect"])
+          for c in json.loads((ROOT / "tests" / "conformance" / "store-dialect.json").read_text())["render"]],
         ("conformance/replay.json vectors", vectors_problems, json.loads((ROOT / "tests" / "conformance" / "replay.json").read_text())["vectors"]),
     ]
     for name, check, doc in docs:
@@ -236,6 +251,7 @@ def main():
     failed |= check_goldens("versions", versions_problems)
     failed |= check_goldens("evidence", evidence_problems)
     failed |= check_goldens("owners", schema_only(OWNERS))
+    failed |= check_goldens("store-dialects", store_dialect_problems)
     for path in sys.argv[1:]:
         doc = json.loads(pathlib.Path(path).read_text())
         errs = (schema_only(EVIDENCE_DIFF) if doc.get("format") == "tribrach.evidence-diff.v1" else evidence_problems)(doc)
