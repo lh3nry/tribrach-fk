@@ -493,6 +493,65 @@ def evidence_expect(doc):
     return {"level": level_all([c["level"] for _, c in claims]), "keys": keys, "duplicates": dups}
 
 
+# --- store-plan.json: run plans, runs and the evidence they are -----------
+
+def plan_agrees(expect, seen):
+    if expect == "ok" or seen in ("ok", "blocked"):
+        return expect == seen or (isinstance(expect, dict) and "blocks" in expect and seen == "blocked")
+    if "refused" in expect:
+        return "refused" in seen and seen["refused"].get("code") == expect["code"] \
+            and seen["refused"].get("constraint") == expect.get("constraint")
+    for k in ("rows", "value"):
+        if k in expect:
+            return k in seen and seen[k] == expect[k]
+    return False
+
+
+def plan_outcome(case, observed):
+    for n, step in enumerate(case["steps"], 1):
+        if n > len(observed):
+            return {"outcome": "error", "step": n, "message": "no observation"}
+        seen = observed[n - 1]
+        if isinstance(seen, dict) and "failed" in seen:
+            return {"outcome": "error", "step": n, "message": seen["failed"]}
+        if not plan_agrees(step["expect"], seen):
+            return {"outcome": "differs", "step": n, "want": step["expect"], "got": seen}
+    return {"outcome": "ok"}
+
+
+def compact(j):
+    return json.dumps(j, separators=(",", ":"), ensure_ascii=False, sort_keys=True)
+
+
+def plan_render(cid, o):
+    if o["outcome"] == "ok":
+        return f"{cid}: ok"
+    if o["outcome"] == "differs":
+        return f"{cid}: step {o['step']} wanted {compact(o['want'])}, got {compact(o['got'])}"
+    return f"{cid}: step {o['step']} failed: {o['message']}"
+
+
+def plan_run(plan, run):
+    """What Tribrach.StorePlan reads from a run: outcomes and the claim."""
+    seen = {c["id"]: c["observed"] for c in run["cases"]}
+    outcomes = []
+    for c in plan["cases"]:
+        o = plan_outcome(c, seen[c["id"]]) if c["id"] in seen else {"outcome": "error", "step": 0, "message": "not run"}
+        outcomes.append({"case": c["id"], **o})
+    if any(o["outcome"] == "differs" for o in outcomes):
+        level, trace = "refuted", [plan_render(o["case"], o) for o in outcomes if o["outcome"] == "differs"]
+    elif all(o["outcome"] == "ok" for o in outcomes):
+        level, trace = "tested", []
+    else:
+        level, trace = "unknown", [plan_render(o["case"], o) for o in outcomes if o["outcome"] != "ok"]
+    claim = {"subject": plan["claim"]["subject"], "statement": plan["claim"]["statement"], "level": level,
+             "source": f"{plan['store']} run plan ({plan['dialect']})",
+             "scope": f"{len(plan['cases'])} cases on {run['server']}"}
+    if trace:
+        claim["trace"] = trace
+    return outcomes, claim
+
+
 CHANGES = ["refuted", "weaker", "revised", "removed", "added", "stronger"]
 
 
@@ -789,6 +848,11 @@ def main():
         failed |= report(f"evidence: owners of {c['contract']}", owners_of(rules, c["contract"]), c["owners"])
     od = ev["ownedDiff"]
     failed |= report("evidence: diff with owners", evidence_diff(od["base"], od["head"], rules), od["expect"])
+    sp = json.loads((CASES / "store-plan.json").read_text())
+    for c in sp["runs"]:
+        outcomes, claim = plan_run(sp["plan"], c["run"])
+        failed |= report(f"store-plan: {c['id']} outcomes", outcomes, c["outcomes"])
+        failed |= report(f"store-plan: {c['id']} claim", claim, c["claim"])
     sd = json.loads((CASES / "store-dialect.json").read_text())
     by_name = {t["name"]: t for t in sd["tables"]}
     for d, i in zip(sd["dialects"], sd["issues"]):

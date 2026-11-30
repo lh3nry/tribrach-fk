@@ -346,6 +346,20 @@ proves the stored rows keep the business invariants
 (`Parking.Store.persist_preserves`), and exports model and constraint cases
 in the `tables.json` format for an adapter to replay.
 
+**Run plans.** `Tribrach.StorePlan` is the format a runner executes against
+a real store (`tribrach.store-plan.v1`). A plan names the store, dialect
+and server versions, a setup script, and cases. Each case lists its
+sessions and steps; a step runs SQL with parameters, waits on a session,
+begins, commits or rolls back, or asks a probe (`locks`, `rewrite`,
+`invalidIndexes`), and says what must happen: `ok`, a refusal (core's
+reason plus the code and constraint the store reports), `blocks` within a
+time, rows, or a value. There are no loops or branches, so any language
+can run a plan. A runner writes what it saw (`tribrach.store-run.v1`).
+`Plan.outcomes` compares the two, stopping a case at its first difference,
+and `Plan.evidence` turns that into a claim: `refuted` if any case differs,
+`tested` if every case agrees, otherwise `unknown` (`claim_refuted_iff`,
+`claim_tested_iff`). Plans themselves are written by data packs; runners
+live in the language instruments.
 **Dialects.** `Tribrach.StoreDialect` says how one store spells tables, as
 data (`tribrach.store-dialect.v1`): a type per column kind, statement
 templates with `{key}` placeholders, quoting, constraint names, the
