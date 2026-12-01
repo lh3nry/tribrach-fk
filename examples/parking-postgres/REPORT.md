@@ -1,6 +1,6 @@
 # Verification report: persisted parking sessions
 
-Overall: **unknown** (the weakest claim decides). 22 proved, 8 checked, 5 assumed, 8 unknown.
+Overall: **unknown** (the weakest claim decides). 24 proved, 9 checked, 5 assumed, 9 unknown.
 
 ## Model (Lean)
 
@@ -45,6 +45,15 @@ Overall: **unknown** (the weakest claim decides). 22 proved, 8 checked, 5 assume
 | PROVED | If the worker runs whole chunks often enough, the marker passes every id within as many chunks as there are rows left, and the table is validated. | theorem `Parking.Backfill.finish` |
 | ASSUMED | The worker eventually runs whole chunks, and the application doesn't keep inserting faster than it backfills. Nothing here says when. | assumption of Parking.Backfill.finish |
 | ASSUMED | Ids only grow, each step is one transaction, every application write bumps the row's version, and the validation query runs before the column is made required. | assumptions of Parking.Backfill; the PostgreSQL fixture (tribrach-data) tests the conflicting writes |
+
+## Backfill: can every row be filled?
+
+| Evidence | Claim | Source |
+| --- | --- | --- |
+| PROVED | Every session the model can store passes the new minutes column's checks (required, 1 to 240) once the backfill fills it with (expires_at - starts_at) / 60. | theorem `Parking.Store.Minutes.minutes_conform_model` |
+| CHECKED | Bounded search finds a row the sessions table accepts with no acceptable value: starts_at = -62167219200, expires_at = -62167219200; the filled row fails sessions.minutes.range | Tribrach.Table.Fill.search (49 rows from the read columns' boundary values) |
+| PROVED | A session that ends as it starts gets minutes = 0, which the new range check refuses. | theorem `Parking.Store.Minutes.zeroLength_minutes` |
+| UNKNOWN | How many rows in a real database fail the new checks once filled: rows written outside the model, or before its rules held. | a count query on the store (tribrach-data) |
 
 ## Crash recovery: the naive design (Lean)
 

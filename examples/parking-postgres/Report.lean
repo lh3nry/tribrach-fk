@@ -35,6 +35,19 @@ def backfillSearch : List Claim :=
         statement := s!"Bounded search finds no violation in the {designName d} design."
         level := .checked, source := "Parking.Backfill.search", scope := some s!"{n} sequences of up to {searchDepth} ops, chunks of 1" }
 
+def minutesSearch : Claim :=
+  open Parking.Store.Minutes in
+  match searched with
+  | (some (r, fs), n) =>
+    { subject := "minutes backfill: table rows"
+      statement := s!"Bounded search finds a row the sessions table accepts with no acceptable value: {renderRow r ["starts_at", "expires_at"]}; the filled row fails " ++
+        ", ".intercalate (fs.map (Check.id "sessions"))
+      level := .checked, source := "Tribrach.Table.Fill.search", scope := some s!"{n} rows from the read columns' boundary values" }
+  | (none, n) =>
+    { subject := "minutes backfill: table rows"
+      statement := "Bounded search finds no row the sessions table accepts whose filled minutes fails the new checks."
+      level := .checked, source := "Tribrach.Table.Fill.search", scope := some s!"{n} rows from the read columns' boundary values" }
+
 def report : Report where
   title := "Verification report: persisted parking sessions"
   sections := [
@@ -69,6 +82,13 @@ def report : Report where
           level := .assumed, source := "assumption of Parking.Backfill.finish" },
         { subject := "backfill store facts", statement := "Ids only grow, each step is one transaction, every application write bumps the row's version, and the validation query runs before the column is made required."
           level := .assumed, source := "assumptions of Parking.Backfill; the PostgreSQL fixture (tribrach-data) tests the conflicting writes" }] },
+    { name := "Backfill: can every row be filled?"
+      claims := [
+        Claim.ofProof "Parking.Store.Minutes.minutes_conform_model" "Every session the model can store passes the new minutes column's checks (required, 1 to 240) once the backfill fills it with (expires_at - starts_at) / 60." "Parking.Store.Minutes.minutes_conform_model" Parking.Store.Minutes.minutes_conform_model,
+        minutesSearch,
+        Claim.ofProof "Parking.Store.Minutes.zeroLength_minutes" "A session that ends as it starts gets minutes = 0, which the new range check refuses." "Parking.Store.Minutes.zeroLength_minutes" Parking.Store.Minutes.zeroLength_minutes,
+        { subject := "minutes backfill: stored rows", statement := "How many rows in a real database fail the new checks once filled: rows written outside the model, or before its rules held."
+          level := .unknown, source := "a count query on the store (tribrach-data)" }] },
     { name := "Crash recovery: the naive design (Lean)"
       claims := [
         Claim.ofProof "Parking.Recovery.naive_retry_charges_twice" "Without an idempotency key, a crash after storing and the client's retry give two authorizations and two sessions for one request." "Parking.Recovery.naive_retry_charges_twice" naive_retry_charges_twice,

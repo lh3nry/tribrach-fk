@@ -436,6 +436,19 @@ steps yet, so `planOf` refuses a case with one; `TableSuite.cases` leaves
 the migration cases (`migrateCases`) out. Core holds the format, the renderer
 and neutral cases; real stores' dialects live in `tribrach-data`.
 
+`Tribrach.Conform` asks whether a backfill is possible at all. A `Fill`
+sets a column from an integer `Expr` over the row's other columns (SQL's
+truncating division, `null` in gives `null` out). `Conforms old new fill`
+says every row the old table's checks accept passes the new table's checks
+once filled; `ConformsOn P` restricts it to rows with property `P`, such as
+the rows a model can write. `conformsOn_of_column` reduces it to a statement
+about the expression's value when the new table only adds checks on the
+filled column. `Fill.search` tries the read columns' boundary values for a
+row the old table accepts and the new one refuses once filled; a row it
+finds is a counterexample, and finding none is `checked`. A failing row's
+count in a real store is a query the store runs; the expression and checks
+are what a dialect renders it from (#75, #77).
+
 ## Logic layer
 
 `Tribrach.Logic` is a small Datalog engine with "unless" (negated) atoms.
