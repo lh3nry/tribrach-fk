@@ -17,6 +17,7 @@ they never contain code or data from a real application.
 | [capture-schema](capture-schema) | Describing the capture format in Lean and generating `schema/capture.schema.json` from it, with the Lean checker run on the goldens |
 | [dto-parking](dto-parking) | Contracts as the source of DTOs: two services and versioned messages described once, with JSON Schemas, exchanges to replay, and proofs that compose across services |
 | [export-formats](export-formats) | Exporting the manifest, replay vectors and dependency graph on `lake build`, and the refresh report after an upstream change |
+| [parking-postgres](parking-postgres) | The parking sessions stored in tables: proofs about the stored rows, a version 2 migration by expand and contract, crash recovery with retries, and a backfill under concurrent writes, each exported as cases a real store replays |
 | [contract-impact](contract-impact) | Stable contract ids, dependency and refinement edges, and an impact report for an upstream change |
 | [guardrail-lab](guardrail-lab) | Planted incidents for testing guardrails (planned) |
 
