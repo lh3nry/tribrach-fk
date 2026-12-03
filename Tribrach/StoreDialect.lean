@@ -157,6 +157,35 @@ structure Probes where
   invalidIndexes : String
   deriving ToJson, FromJson, Repr, BEq
 
+/-- How the store spells a backfill (`Tribrach.Conform`): add the column,
+fill it, then add the new column's checks one at a time. Placeholders:
+
+* `addColumn`: `{table}`, `{column}`, `{type}` (the column has no
+  constraints yet);
+* `update`: `{table}`, `{column}`, `{expr}`;
+* `addCheck`: `{table}`, `{name}`, `{expr}` (as `templates.check` gives it
+  for the new table); `setNotNull`: `{table}`, `{column}`;
+* `add`, `sub`, `mul`, `max`, `min`: `{a}`, `{b}`; `div`: `{a}`, `{n}`
+  (a positive literal); `null`: the null literal, for division by zero.
+
+Listing the expression templates is the dialect's claim that they compute
+`Expr.eval`: `null` when either side is null (so `max` and `min` must not
+skip nulls), and division truncating toward zero. A fill plan's query
+after the update is what checks that claim on a real server. -/
+structure FillSql where
+  addColumn : String
+  update : String
+  addCheck : String
+  setNotNull : String
+  add : String
+  sub : String
+  mul : String
+  div : String
+  max : String
+  min : String
+  null : String
+  deriving ToJson, FromJson, Repr, BEq
+
 end StoreDialect
 
 open Lean StoreDialect in
@@ -173,6 +202,8 @@ structure StoreDialect where
   checks : CheckSql
   errors : List ErrorMap
   probes : Probes
+  /-- Backfills, for fill plans; a dialect without them has none. -/
+  fills : Option FillSql := none
   deriving ToJson, FromJson, Repr, BEq
 
 namespace StoreDialect
@@ -366,6 +397,14 @@ def issues (d : StoreDialect) : List String :=
     (d.checks.pattern.map fun p => [("checks.pattern.expr", p.expr, col ++ ["regex"])]).getD [] ++
     (d.checks.oneOf.map fun s => [("checks.oneOf", s, col ++ ["values"])]).getD [] ++
     (d.checks.equals.map fun s => [("checks.equals", s, col ++ ["value"])]).getD []
+  let fills : List (String × String × List String) := (d.fills.map fun f => [
+    ("fills.addColumn", f.addColumn, ["table", "column", "type"]),
+    ("fills.update", f.update, ["table", "column", "expr"]),
+    ("fills.addCheck", f.addCheck, ["table", "name", "expr"]),
+    ("fills.setNotNull", f.setNotNull, ["table", "column"]),
+    ("fills.add", f.add, ["a", "b"]), ("fills.sub", f.sub, ["a", "b"]), ("fills.mul", f.mul, ["a", "b"]),
+    ("fills.div", f.div, ["a", "n"]), ("fills.max", f.max, ["a", "b"]), ("fills.min", f.min, ["a", "b"]),
+    ("fills.null", f.null, [])]).getD []
   let all : List (String × String × List String) := [
     ("templates.createTable", t.createTable, ["table", "items"]),
     ("templates.column", t.column, ["column", "type", "notNull"]),
@@ -384,7 +423,7 @@ def issues (d : StoreDialect) : List String :=
     ("naming.unique", d.naming.unique, ["table", "n"]),
     ("naming.foreignKey", d.naming.foreignKey, ["table", "n"]),
     ("naming.check", d.naming.check, ["table", "n"]),
-    ("naming.notNull", d.naming.notNull, ["table", "column"])] ++ checks
+    ("naming.notNull", d.naming.notNull, ["table", "column"])] ++ checks ++ fills
   all.flatMap fun (where_, tmpl, keys) =>
     (placeholders tmpl).filter (!keys.contains ·) |>.map fun k =>
       s!"TR0801 dialect {d.id}: {where_} names {"{"}{k}{"}"}, which it is never given"

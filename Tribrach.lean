@@ -17,6 +17,8 @@ import Tribrach.Wire
 import Tribrach.Version
 import Tribrach.Table
 import Tribrach.Conform
+import Tribrach.FillSuite
+import Tribrach.FillPlan
 import Tribrach.StoreFacets
 import Tribrach.StorePlan
 import Tribrach.StoreDialect

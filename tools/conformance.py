@@ -971,6 +971,13 @@ DIALECT_PLACEHOLDERS = {
 }
 
 
+FILL_PLACEHOLDERS = {
+    "addColumn": ["table", "column", "type"], "update": ["table", "column", "expr"],
+    "addCheck": ["table", "name", "expr"], "setNotNull": ["table", "column"],
+    "add": ["a", "b"], "sub": ["a", "b"], "mul": ["a", "b"], "div": ["a", "n"],
+    "max": ["a", "b"], "min": ["a", "b"], "null": []}
+
+
 def dialect_issues(d):
     slots = [(f"{a}.{b}", d[a][b], keys) for (a, b), keys in DIALECT_PLACEHOLDERS.items()]
     ch = d["checks"]
@@ -982,11 +989,14 @@ def dialect_issues(d):
             slots.append((f"checks.{k}", ch[k], ["column", extra]))
     if "pattern" in ch:
         slots.append(("checks.pattern.expr", ch["pattern"]["expr"], ["column", "regex"]))
+    fills = d.get("fills")
+    if fills:
+        slots += [(f"fills.{k}", fills[k], keys) for k, keys in FILL_PLACEHOLDERS.items()]
     order = ["templates.createTable", "templates.column", "templates.primaryKey", "templates.unique", "templates.foreignKey",
              "templates.check", "templates.insert", "templates.delete", "templates.select", "templates.param",
              "templates.keyEq", "templates.orderBy", "templates.orderText", "naming.primaryKey", "naming.unique", "naming.foreignKey", "naming.check", "naming.notNull",
              "checks.range.min", "checks.range.max", "checks.length.min", "checks.length.max", "checks.multipleOf",
-             "checks.pattern.expr", "checks.oneOf", "checks.equals"]
+             "checks.pattern.expr", "checks.oneOf", "checks.equals"] + [f"fills.{k}" for k in FILL_PLACEHOLDERS]
     slots.sort(key=lambda s: order.index(s[0]))
     return [f"TR0801 dialect {d['id']}: {w} names {{{k}}}, which it is never given"
             for w, tmpl, keys in slots for k in placeholders(tmpl) if k not in keys]
