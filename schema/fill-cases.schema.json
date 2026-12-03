@@ -1,0 +1,339 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tribrach-dev/tribrach/schema/fill-cases.schema.json",
+  "title": "Tribrach fill cases",
+  "description": "What a backfill's computed column does to named rows: whether the old table accepts each row, the computed value, and whether the new table accepts the filled row. Written by Tribrach.Conform (fillCasesFile).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "about",
+    "fills"
+  ],
+  "properties": {
+    "format": {
+      "const": "tribrach.fill-cases.v1"
+    },
+    "about": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string",
+      "description": "Where the cases come from."
+    },
+    "fills": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "about",
+          "old",
+          "new",
+          "fill",
+          "cases"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "about": {
+            "type": "string"
+          },
+          "old": {
+            "$ref": "#/$defs/table"
+          },
+          "new": {
+            "$ref": "#/$defs/table"
+          },
+          "fill": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "col",
+              "expr"
+            ],
+            "properties": {
+              "col": {
+                "type": "string",
+                "minLength": 1
+              },
+              "expr": {
+                "$ref": "#/$defs/expr"
+              }
+            }
+          },
+          "cases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "about",
+                "row",
+                "expect",
+                "outcome"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "about": {
+                  "type": "string"
+                },
+                "row": {
+                  "type": "object",
+                  "description": "Column values; a missing column is null."
+                },
+                "expect": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "accepts"
+                      ],
+                      "properties": {
+                        "accepts": {
+                          "const": true
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "refuses"
+                      ],
+                      "properties": {
+                        "refuses": {
+                          "type": "array",
+                          "minItems": 1,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "description": "What the case is for, declared by its author: the new table accepts the filled row, or refuses it failing exactly these checks. The outcome's new verdict must agree."
+                },
+                "outcome": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "old",
+                    "value",
+                    "new"
+                  ],
+                  "properties": {
+                    "old": {
+                      "$ref": "#/$defs/verdict"
+                    },
+                    "value": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "new": {
+                      "$ref": "#/$defs/verdict"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "expr": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "col"
+          ],
+          "properties": {
+            "col": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "lit"
+          ],
+          "properties": {
+            "lit": {
+              "type": "integer"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "op",
+            "args"
+          ],
+          "properties": {
+            "op": {
+              "enum": [
+                "add",
+                "sub",
+                "mul",
+                "max",
+                "min"
+              ]
+            },
+            "args": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "$ref": "#/$defs/expr"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "op",
+            "args"
+          ],
+          "properties": {
+            "op": {
+              "const": "div"
+            },
+            "args": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/expr"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "lit"
+                  ],
+                  "properties": {
+                    "lit": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        }
+      ],
+      "description": "An integer expression over a row's columns. A column that is null or not an integer, or a division by zero, gives null; division truncates toward zero."
+    },
+    "verdict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accepts",
+        "fails"
+      ],
+      "properties": {
+        "accepts": {
+          "type": "boolean"
+        },
+        "fails": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Ids of the table's checks the row fails, in the table's order."
+        }
+      }
+    },
+    "table": {
+      "type": "object",
+      "required": [
+        "name",
+        "columns",
+        "checks"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "kind",
+              "nullable"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "enum": [
+                  "bool",
+                  "int",
+                  "text",
+                  "instant",
+                  "json"
+                ]
+              },
+              "nullable": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "kind",
+              "column"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string"
+              },
+              "column": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "description": "A table as tribrach.tables.v1 writes it."
+    }
+  }
+}

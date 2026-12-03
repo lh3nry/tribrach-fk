@@ -1,0 +1,208 @@
+{
+  "format": "tribrach.fill-cases.v1",
+  "about": "one fill, two cases",
+  "fills": [
+    {
+      "old": {
+        "unique": [],
+        "primaryKey": [
+          "id"
+        ],
+        "name": "items",
+        "foreignKeys": [],
+        "columns": [
+          {
+            "nullable": false,
+            "name": "id",
+            "kind": "text"
+          },
+          {
+            "nullable": false,
+            "name": "a",
+            "kind": "int"
+          },
+          {
+            "nullable": true,
+            "name": "b",
+            "kind": "int"
+          }
+        ],
+        "checks": [
+          {
+            "needs": "notNull",
+            "kind": "notNull",
+            "id": "items.id.notNull",
+            "column": "id"
+          },
+          {
+            "needs": "length",
+            "min": 1,
+            "max": 20,
+            "kind": "length",
+            "id": "items.id.length",
+            "column": "id"
+          },
+          {
+            "needs": "notNull",
+            "kind": "notNull",
+            "id": "items.a.notNull",
+            "column": "a"
+          },
+          {
+            "needs": "range",
+            "min": -1000,
+            "max": 1000,
+            "kind": "range",
+            "id": "items.a.range",
+            "column": "a"
+          },
+          {
+            "needs": "range",
+            "min": -1000,
+            "max": 1000,
+            "kind": "range",
+            "id": "items.b.range",
+            "column": "b"
+          }
+        ]
+      },
+      "new": {
+        "unique": [],
+        "primaryKey": [
+          "id"
+        ],
+        "name": "items",
+        "foreignKeys": [],
+        "columns": [
+          {
+            "nullable": false,
+            "name": "id",
+            "kind": "text"
+          },
+          {
+            "nullable": false,
+            "name": "a",
+            "kind": "int"
+          },
+          {
+            "nullable": true,
+            "name": "b",
+            "kind": "int"
+          },
+          {
+            "nullable": true,
+            "name": "mins",
+            "kind": "int"
+          }
+        ],
+        "checks": [
+          {
+            "needs": "notNull",
+            "kind": "notNull",
+            "id": "items.id.notNull",
+            "column": "id"
+          },
+          {
+            "needs": "length",
+            "min": 1,
+            "max": 20,
+            "kind": "length",
+            "id": "items.id.length",
+            "column": "id"
+          },
+          {
+            "needs": "notNull",
+            "kind": "notNull",
+            "id": "items.a.notNull",
+            "column": "a"
+          },
+          {
+            "needs": "range",
+            "min": -1000,
+            "max": 1000,
+            "kind": "range",
+            "id": "items.a.range",
+            "column": "a"
+          },
+          {
+            "needs": "range",
+            "min": -1000,
+            "max": 1000,
+            "kind": "range",
+            "id": "items.b.range",
+            "column": "b"
+          },
+          {
+            "needs": "range",
+            "min": -10,
+            "max": 10,
+            "kind": "range",
+            "id": "items.mins.range",
+            "column": "mins"
+          }
+        ]
+      },
+      "id": "per-minute",
+      "fill": {
+        "expr": {
+          "op": "div",
+          "args": [
+            {
+              "op": "sub",
+              "args": [
+                {
+                  "col": "a"
+                },
+                {
+                  "col": "b"
+                }
+              ]
+            },
+            {
+              "lit": 60
+            }
+          ]
+        },
+        "col": "mins"
+      },
+      "cases": [
+        {
+          "row": {
+            "id": "m1",
+            "b": 0,
+            "a": 90
+          },
+          "id": "ninety",
+          "expect": {
+            "accepts": true
+          },
+          "about": "90 / 60 truncates to 1"
+        },
+        {
+          "row": {
+            "id": "m2",
+            "b": 0,
+            "a": -90
+          },
+          "outcome": {
+            "value": -1,
+            "old": {
+              "fails": [],
+              "accepts": true
+            },
+            "new": {
+              "fails": [],
+              "accepts": true
+            }
+          },
+          "id": "minus-ninety",
+          "expect": {
+            "accepts": true
+          },
+          "about": "-90 / 60 truncates toward zero to -1, not -2"
+        }
+      ],
+      "about": "an optional mins = (a - b) / 60, between -10 and 10, truncating toward zero"
+    }
+  ]
+}

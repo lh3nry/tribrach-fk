@@ -46,6 +46,12 @@ writes those sessions down and asks the same of the stored rows.
   expires_at + 300`) shows the search finding an expiry near the end of
   9999. `Tribrach.Conform` itself has `#guard` cases for every `Expr`
   constructor, `null`, division by zero and truncation toward zero.
+  `clamped_breaks_charge` shows clamping still breaks the charge rule,
+  which spans columns. `lake exe export` writes every case (model row,
+  zero, negative, over 240, 899 s, no expiry, near the end of 9999, the
+  search's rows) for the minutes, clamped and grace fills to
+  `exported/parking.fills.json` (`tribrach.fill-cases.v1`); `check.sh`
+  fails if it drifts.
 - `ParkingStore/Recovery.lean`: paying and storing as separate steps,
   with a crash possible at every boundary and clients that retry. The
   naive design charges a retried request twice and can leave an

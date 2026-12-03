@@ -101,6 +101,7 @@ def report : Report where
         minutesSearch,
         Claim.ofProof "Parking.Store.Minutes.zeroLength_minutes" "A session that ends as it starts gets minutes = 0, which the new range check refuses." "Parking.Store.Minutes.zeroLength_minutes" Parking.Store.Minutes.zeroLength_minutes,
         Claim.ofProof "Parking.Store.Minutes.clamped_conforms" "Clamping the value into range, min(240, max(1, (expires_at - starts_at) / 60)), passes the new checks for every row the sessions table accepts, model or not." "Parking.Store.Minutes.clamped_conforms" Parking.Store.Minutes.clamped_conforms,
+        Claim.ofProof "Parking.Store.Minutes.clamped_breaks_charge" "Clamping is about the column, not the session: a clamped zero-length row reads as 1 minute while keeping its 125 charge, so it breaks the rule that the charge is the zone's rate for the length." "Parking.Store.Minutes.clamped_breaks_charge" Parking.Store.Minutes.clamped_breaks_charge,
         graceSearch,
         { subject := "minutes backfill: stored rows", statement := "How many rows in a real database fail the new checks once filled: rows written outside the model, or before its rules held."
           level := .unknown, source := "a count query on the store (tribrach-data)" }] },
