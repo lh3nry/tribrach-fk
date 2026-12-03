@@ -41,7 +41,9 @@ Everything below is in this repo, built by `lake build` and checked in CI.
 
 Formats are versioned (`tribrach.<name>.v1`), with schemas in
 [schema/](schema), goldens in [tests/](tests) and conformance cases every
-instrument must pass in [tests/conformance](tests/conformance).
+instrument must pass in [tests/conformance](tests/conformance). Every pull
+request also builds tribrach-go and tribrach-data against it (the
+`Downstream` workflow; see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ## Repos
 
@@ -67,7 +69,9 @@ builds. Good places to start:
   versioned messages and proofs that compose;
 - `parking-postgres`: the same sessions stored in tables, with proofs about
   the stored rows, a version 2 migration by expand and contract, crash
-  recovery, and a backfill under concurrent writes;
+  recovery, a backfill under concurrent writes, and whether each backfill's
+  value passes the new checks (proved for rows the model writes, with
+  exported fill cases that declare which rows must be refused);
 - `booking-race`: a race found by interleaving search, and the report built
   from proofs, cards and searches.
 
