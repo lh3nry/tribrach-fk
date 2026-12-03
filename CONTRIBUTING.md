@@ -33,3 +33,16 @@ Signed-off-by: Your Name <you@example.com>
 - CI may only use GitHub-made actions or actions from verified creators.
 - Instruments live in their own repositories (tribrach-go, tribrach-swift,
   tribrach-data).
+
+## Changes that span repositories
+
+The `Downstream` workflow builds tribrach-go and tribrach-data against
+every core pull request, with their pins pointed at its commit
+(`tools/downstream.py`). For a change that needs a matching pull request in
+a sibling, give both branches the same name: the workflow tests the
+sibling's branch of that name instead of its `main`. Downstream isn't a
+required check; a red run names the sibling that needs a follow-up.
+
+To try it locally, check the siblings out next to core and run
+`python tools/downstream.py go . ../tribrach-go $(git rev-parse HEAD)` or
+`python tools/downstream.py data . ../tribrach-data`, then their own tests.
