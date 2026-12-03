@@ -1,0 +1,143 @@
+name: Downstream
+
+# Builds tribrach-go and tribrach-data against this commit of core, before
+# it merges. Each sibling is checked out at the branch with the same name as
+# this one if it has one (for changes that span repos), otherwise at main;
+# its pin on core is pointed at this commit by tools/downstream.py, and its
+# own tests run. Not a required check: a red run here says which sibling
+# needs a follow-up PR, not that this one is wrong.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  BRANCH: ${{ github.head_ref || github.ref_name }}
+  CORE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  tribrach-go:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: tribrach
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: core
+      - name: Pick tribrach-go's branch
+        id: ref
+        run: |
+          if git ls-remote --exit-code --heads https://github.com/tribrach-dev/tribrach-go "$BRANCH" > /dev/null; then
+            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=main" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        with:
+          repository: tribrach-dev/tribrach-go
+          ref: ${{ steps.ref.outputs.ref }}
+          path: go
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/**/go.sum
+      - name: Point tribrach-go at this core
+        run: |
+          python3 core/tools/downstream.py go core go "$CORE_SHA"
+          echo "tribrach-go @ ${{ steps.ref.outputs.ref }} against core $CORE_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - name: Vet and test
+        working-directory: go
+        run: |
+          go vet ./...
+          go test ./...
+      - name: Parking services against this core's exports
+        working-directory: go/examples/parking-services
+        run: |
+          go vet ./...
+          go test ./...
+          go generate ./...
+          git diff --exit-code -- . ':!core' || { echo "the generated code changes with this core: tribrach-go needs a follow-up"; exit 1; }
+      - name: Store runner on PostgreSQL 17
+        working-directory: go/store/postgres
+        env:
+          DATABASE_URL: postgres://postgres:tribrach@localhost:5432/postgres
+        run: go test -count=1 ./...
+
+  tribrach-data:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: tribrach
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: core
+      - name: Pick the siblings' branches
+        id: ref
+        run: |
+          for repo in tribrach-data tribrach-go; do
+            if git ls-remote --exit-code --heads "https://github.com/tribrach-dev/$repo" "$BRANCH" > /dev/null; then
+              echo "$repo=$BRANCH" >> "$GITHUB_OUTPUT"
+            else
+              echo "$repo=main" >> "$GITHUB_OUTPUT"
+            fi
+          done
+      - uses: actions/checkout@v4
+        with:
+          repository: tribrach-dev/tribrach-data
+          ref: ${{ steps.ref.outputs.tribrach-data }}
+          path: data
+      - uses: actions/checkout@v4
+        with:
+          repository: tribrach-dev/tribrach-go
+          ref: ${{ steps.ref.outputs.tribrach-go }}
+          path: go
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Point tribrach-data at this core
+        run: |
+          python3 core/tools/downstream.py data core data
+          echo "tribrach-data @ ${{ steps.ref.outputs.tribrach-data }}, runner from tribrach-go @ ${{ steps.ref.outputs.tribrach-go }}, against core $CORE_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - name: Build, and the committed store files match this core
+        working-directory: data
+        run: |
+          lake build
+          lake exe stores
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go/store/postgres/go.mod
+          cache-dependency-path: go/store/postgres/go.sum
+      - name: Build tribrach-run
+        working-directory: go/store/postgres
+        run: go build -o "$RUNNER_TEMP/tribrach-run" ./cmd/tribrach-run
+      - name: Run every PostgreSQL plan on PostgreSQL 17
+        working-directory: data
+        env:
+          DATABASE_URL: postgres://postgres:tribrach@localhost:5432/postgres
+        run: |
+          status=0
+          for plan in stores/postgres/plans/*.json examples/linter-postgres/expected/probes.plan.json; do
+            echo "::group::$plan"
+            "$RUNNER_TEMP/tribrach-run" -dialect stores/postgres/dialect.json -plan "$plan" \
+              -out "$RUNNER_TEMP/$(basename "$plan" .json).run.json" || status=1
+            echo "::endgroup::"
+          done
+          exit $status
