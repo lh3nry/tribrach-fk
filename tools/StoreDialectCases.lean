@@ -1,5 +1,7 @@
 import Tribrach.StorePlanGen
 import Tribrach.TableSuite
+import Tribrach.FillPlan
+import Tribrach.FillSuite
 
 /-!
 Writes and checks `tests/conformance/store-dialect.json`: how
@@ -104,7 +106,16 @@ def full : StoreDialect := {
   probes := {
     locks := "SELECT mode FROM example_locks WHERE session = $1"
     rewrite := "SELECT generation FROM example_files WHERE name = $1"
-    invalidIndexes := "SELECT name FROM example_indexes WHERE valid = FALSE" } }
+    invalidIndexes := "SELECT name FROM example_indexes WHERE valid = FALSE" }
+  fills := some {
+    addColumn := "ALTER TABLE {table} ADD COLUMN {column} {type}"
+    update := "UPDATE {table} SET {column} = {expr}"
+    addCheck := "ALTER TABLE {table} ADD CONSTRAINT {name} CHECK ({expr})"
+    setNotNull := "ALTER TABLE {table} ALTER COLUMN {column} SET NOT NULL"
+    add := "({a} + {b})", sub := "({a} - {b})", mul := "({a} * {b})", div := "({a} / {n})"
+    max := "(CASE WHEN {a} IS NULL OR {b} IS NULL THEN NULL WHEN {a} >= {b} THEN {a} ELSE {b} END)"
+    min := "(CASE WHEN {a} IS NULL OR {b} IS NULL THEN NULL WHEN {a} <= {b} THEN {a} ELSE {b} END)"
+    null := "NULL" } }
 
 /-- A store with few checks and no `SET NULL`: most checks go to the app. -/
 def plain : StoreDialect := { full with
@@ -179,6 +190,20 @@ def twoKeyed : List Table := [
   some [[none, some "b_pkey"]]
 #guard (suitePlan.toOption.map (·.cases.length)) == some TableSuite.cases.length
 
+/-! ## A plan from the fill suite -/
+
+def fillPlan : Except String StorePlan.Plan :=
+  full.fillPlanOf FillSuite.sets
+    { section_ := "Store", subject := "example fills", statement := "the store computes and checks fills as core does" }
+    (source := some "tests/conformance/fill.json")
+
+#guard fillPlan.toBool
+#guard (fillPlan.toOption.map (·.cases.length)) == some (FillSuite.sets.map (·.cases.length)).sum
+-- Division by zero is the null literal, and a negative literal can't run
+-- into a minus sign.
+#guard full.fills.map (fun f => full.exprSql f (.sub (.col "a") (.div (.lit (-5)) 0))) == some "(\"a\" - NULL)"
+#guard full.fills.map (fun f => full.exprSql f (.sub (.col "a") (.lit (-5)))) == some "(\"a\" - (-5))"
+
 def file : Json := Json.mkObj [
   ("format", Json.str "tribrach.conformance.store-dialect.v1"),
   ("about", Json.str "Store dialects (tribrach.store-dialect.v1) and the reference renderer (Tribrach.StoreDialect). Templates are filled in one pass: {key} becomes its value, values are not scanned again, and an unknown {key} stays as written. Names and string literals are quoted as start + text with every stop replaced by escape + stop. Per table, in order: checks split by Table.split with the dialect's capabilities (not-null, keys, and each check kind the dialect gives; a pattern by name; cascade and setNull when the delete rule is given); columns (notNull filled when the table's not-null check goes to the store), then the primary key, unique keys, foreign keys and the store's other checks, numbered from 1 per kind, joined by itemSep into createTable. Range and length bounds that are present are joined by conj. Names: each not-null check, then primary key, unique keys, foreign keys (foreign-key detail '<cols>-><table>', plus restrict detail '<table>.<cols>-><table>' when the rule is restrict) and checks (detail the check id). app lists the ids of checks left to the app. A refusal is read from the first error whose code matches and whose on is the operation or any; with lookup, the detail is the named constraint's refusal for that reason, and there is none if the name or reason is unknown; without lookup, the detail is the name. Written by tools/StoreDialectCases.lean."),
@@ -194,7 +219,9 @@ def file : Json := Json.mkObj [
       ("about", Json.str about), ("op", Json.str op), ("code", Json.str code), ("name", Json.str name),
       ("expect", refusalJson (full.refusal rendered op code name))]).toArray)]),
   ("plan", Json.mkObj [("about", Json.str "tools/StoreDialectCases.lean runs StoreDialect.planOf with the full dialect on the table suite (Tribrach.TableSuite, the cases in tables.json): a step core accepts is ok; the step core refuses is refused with the code and constraint the dialect reports for it, ending the case; a step refused by a check the app enforces is ok in the store, ending the case; a case core finishes ends with a query per table giving core's rows, every column, sorted by primary key."),
-    ("plan", match suitePlan with | .ok p => p.toJson | .error e => Json.mkObj [("error", Json.str e)])])]
+    ("plan", match suitePlan with | .ok p => p.toJson | .error e => Json.mkObj [("error", Json.str e)])]),
+  ("fillPlan", Json.mkObj [("about", Json.str "tools/StoreDialectCases.lean runs StoreDialect.fillPlanOf with the full dialect on the fill suite (Tribrach.FillSuite, the sets in fill.json). The setup creates the sets' shared old table without foreign keys. Each case inserts its row as plan does (a row core's old table refuses ends the case there); then adds the new column with no constraints (fills.addColumn), runs the fill as one fills.update with the expression spelled by the fills templates (a column is its quoted name, a negative literal is parenthesized, division by zero is fills.null), and reads the column back, which must be the expression's value; then adds the new column's checks in the new table's order, skipping those the app enforces (fills.setNotNull for not-null, else fills.addCheck with the name and expression the new table renders with): ok while the value passes, and the first it fails is refused with the code and constraint the dialect reports for it, ending the case."),
+    ("plan", match fillPlan with | .ok p => p.toJson | .error e => Json.mkObj [("error", Json.str e)])])]
 
 -- The renderer refuses what it must and reads refusals back.
 #guard (renderCases.map fun (_, _, d, ts) => (d.render ts).toBool) == [true, true, false, false]
@@ -208,7 +235,7 @@ def main (args : List String) : IO UInt32 := do
   let text := file.pretty ++ "\n"
   if args == ["write"] then
     IO.FS.writeFile path text
-    IO.println s!"wrote {path}: {renderCases.length} render cases, {refusalCases.length} refusal cases"
+    IO.println s!"wrote {path}: {renderCases.length} render cases, {refusalCases.length} refusal cases, a table plan and a fill plan"
     return 0
   if (← IO.FS.readFile path) == text then
     IO.println s!"ok   {path}: matches Tribrach.StoreDialect"

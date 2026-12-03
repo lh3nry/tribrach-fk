@@ -454,6 +454,17 @@ verdict. Each case declares what it's for (`Expect.accepts`, or `Expect.refuses`
 exports its own, so a change to the model, tables or expression shows up as
 a changed file, and a store can run the same rows.
 
+`fillPlanOf` (`Tribrach.FillPlan`) turns fill sets, such as the neutral
+ones in `Tribrach.FillSuite`, into a run plan, using the dialect's optional
+`fills` templates: per case, insert the row into the old table (created
+without foreign keys), add the new column bare, run the fill as one UPDATE,
+read the value back (it must be `Expr.eval`'s), then add the new column's
+checks one at a time until the first the value fails, which the store must
+refuse with the code and constraint the dialect reports. A dialect's
+expression templates are its claim that the store computes `Expr.eval`
+(nulls propagate through `max` and `min`, division truncates); the value
+read back is where a real server confirms or refutes it.
+
 ## Logic layer
 
 `Tribrach.Logic` is a small Datalog engine with "unless" (negated) atoms.
