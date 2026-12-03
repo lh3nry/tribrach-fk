@@ -769,6 +769,7 @@ def read_findings(l, report):
             if not isinstance(v, str):
                 raise ValueError(f"{tool} finding has no {what} at {shape[what]}")
             vals[what] = v
+        line = line + 1 - shape.get("lineBase", 1)
         out.append({"file": vals["file"], "line": line, "rule": vals["rule"], "message": vals["message"]})
     return out
 

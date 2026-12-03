@@ -65,13 +65,16 @@ structure Rule where
 
 /-- Where a linter's report keeps its findings. `findings` is the dotted
 path to the array (empty when the report is the array); the others are
-dotted paths inside one finding. -/
+dotted paths inside one finding. `lineBase` is the number the linter gives
+the first line (some count from 0); findings are read with lines counted
+from 1. -/
 structure ReportShape where
   findings : String := ""
   file : String
   line : String
   rule : String
   message : String
+  lineBase : Nat := 1
   deriving ToJson, FromJson, Repr, BEq
 
 structure LinterRule where
@@ -149,7 +152,7 @@ def Linter.read (l : Linter) (report : Json) : Except String (List Finding) := d
       | _ => throw s!"{l.tool} finding has no {what} at {path}"
     let line ← match at? f l.report.line with
       | some j => match j.getNat? with
-        | .ok n => pure n
+        | .ok n => pure (n + 1 - l.report.lineBase)
         | .error _ => throw s!"{l.tool} finding has no line at {l.report.line}"
       | none => throw s!"{l.tool} finding has no line at {l.report.line}"
     return ⟨← str "file" l.report.file, line, ← str "rule" l.report.rule, ← str "message" l.report.message⟩
