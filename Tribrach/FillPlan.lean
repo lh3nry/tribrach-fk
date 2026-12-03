@@ -1,5 +1,6 @@
 import Tribrach.Conform
 import Tribrach.StorePlanGen
+import Tribrach.Finding
 
 /-!
 # Run plans from fill cases
@@ -18,7 +19,10 @@ without foreign keys (a fill only reads the row). Each case, on a fresh copy:
 2. adds the new column with no constraints and runs the fill as one UPDATE;
 3. reads the column back: it must be `Expr.eval` of the row. This is where a
    store's arithmetic, truncation and nulls meet core's;
-4. adds the new column's checks one at a time, in the new table's order: a
+4. with the dialect's `counts`, before step 2, runs the read-only count
+   and sample queries a finding gives (`countQueries`): the row counts as
+   failing exactly when core's new table refuses it once filled;
+5. adds the new column's checks one at a time, in the new table's order: a
    check the value passes must be added, and the first one it fails must be
    refused with the code and constraint the dialect reports for it, ending
    the case. A check the dialect leaves to the app has no statement.
@@ -65,7 +69,51 @@ def orderOf (d : StoreDialect) (t : Table) (k : String) : String :=
     else d.templates.orderBy
   fill tmpl [("column", d.ident.apply k)]
 
-/-- One fill case as a plan case. -/
+/-- SQL that is true for a row the fill can't fill: the value it would get
+fails one of the new column's checks. A check the app enforces can't be
+counted in the store, so a set with one is refused. -/
+def failingSql (d : StoreDialect) (f : FillSql) (cs : CountSql) (s : FillSet) : Except String String := do
+  let target := fillBase s.new
+  let (_, _, app) ← d.renderTable target
+  let v := exprSql d f s.fill.expr
+  let parts ← (← newChecks s).mapM fun ch => do
+    if app.contains (ch.id target.name) then
+      throw s!"{s.id}: {ch.id target.name} is enforced by the app, so the store can't count it"
+    match ch with
+    | .notNull _ => pure (fill cs.isNull [("value", v)])
+    | _ => pure (fill cs.fails [("check", ← d.checkExprOn ch v)])
+  -- No new checks: no row can fail.
+  if parts.isEmpty then return d.templates.boolFalse
+  return cs.disj.intercalate parts
+
+/-- The columns a sample shows: the old table's key, then the columns the
+fill reads. -/
+def sampleCols (s : FillSet) : List String := (s.old.primaryKey ++ s.fill.expr.cols).eraseDups
+
+/-- The read-only count and sample queries for a fill on the old table. -/
+def countQueries (d : StoreDialect) (s : FillSet) (n : Nat := 10) : Except String Finding.Queries := do
+  let f ← need "fills" d.fills
+  let cs ← need "counts" d.counts
+  let failing ← d.failingSql f cs s
+  let base := fillBase s.old
+  let q := d.ident.apply
+  return {
+    count := fill cs.count [("table", q base.name), ("failing", failing)]
+    sample := fill cs.sample [("table", q base.name), ("failing", failing),
+      ("columns", d.templates.listSep.intercalate ((sampleCols s).map q)),
+      ("order", d.templates.listSep.intercalate (base.primaryKey.map (d.orderOf base))), ("n", toString n)] }
+
+/-- The statements a fill runs as a remedy: add the column, then fill it. -/
+def remedySql (d : StoreDialect) (s : FillSet) (fl : Fill) : Except String (List String) := do
+  let f ← need "fills" d.fills
+  let some col := s.new.columns.find? (·.name == fl.col) | throw s!"{s.id}: the new table has no column {fl.col}"
+  let q := d.ident.apply
+  return [fill f.addColumn [("table", q s.old.name), ("column", q col.name), ("type", d.typeOf col.kind)],
+    fill f.update [("table", q s.old.name), ("column", q col.name), ("expr", exprSql d f fl.expr)]]
+
+/-- One fill case as a plan case. With count queries, the case also counts
+the row before the column is added: `failing` must be 1 exactly when the
+filled row fails the new checks, and the sample must show it. -/
 def fillCaseOf (d : StoreDialect) (f : FillSql) (old : Rendered) (s : FillSet) (c : FillCase) :
     Except String StorePlan.Case := do
   let id := s!"{s.id}.{c.id}"
@@ -76,6 +124,16 @@ def fillCaseOf (d : StoreDialect) (f : FillSql) (old : Rendered) (s : FillSet) (
   let ins ← d.caseOf [base] old id about [.insert base.name c.row]
   let some insStep := ins.steps.head? | throw s!"{id}: no insert step"
   if !(Table.valid s.old c.row) then return ins
+  -- Counted before the change, when the dialect can.
+  let fails := !(Table.valid s.new (s.fill.apply c.row))
+  let counted ← match d.counts with
+    | none => pure []
+    | some _ => do
+      let qs ← d.countQueries s
+      let shown := Json.mkObj ((sampleCols s).map fun k => (k, valueJson (c.row.get k)))
+      pure [{ action := .sql qs.count, expect := .rows [Json.mkObj [("rows", Lean.toJson (1 : Nat)),
+          ("failing", Lean.toJson (if fails then 1 else 0 : Nat))]] },
+        ({ action := .sql qs.sample, expect := .rows (if fails then [shown] else []) } : StorePlan.Step)]
   -- 2. The column and the fill.
   let some col := s.new.columns.find? (·.name == s.fill.col)
     | throw s!"{id}: the new table has no column {s.fill.col}"
@@ -108,9 +166,9 @@ def fillCaseOf (d : StoreDialect) (f : FillSql) (old : Rendered) (s : FillSet) (
       let ref : Table.Refusal := ⟨"check", cid⟩
       let some (code, constraint) := d.reportFor rendered "any" target.name ref
         | throw s!"{id}: dialect {d.id} has no report for check {cid}"
-      return { id, about, steps := [insStep, addCol, upd, sel] ++ checks ++
+      return { id, about, steps := [insStep] ++ counted ++ [addCol, upd, sel] ++ checks ++
         [{ action := .sql stmt, expect := .refused ref code constraint }] }
-  return { id, about, steps := [insStep, addCol, upd, sel] ++ checks }
+  return { id, about, steps := [insStep] ++ counted ++ [addCol, upd, sel] ++ checks }
 
 /-- A run plan for fill sets on one store. The sets must share their old
 table. -/

@@ -465,6 +465,33 @@ expression templates are its claim that the store computes `Expr.eval`
 (nulls propagate through `max` and `min`, division truncates); the value
 read back is where a real server confirms or refutes it.
 
+### Findings
+
+`Tribrach.Finding` (`tribrach.findings.v1`, `schema/findings.schema.json`)
+is what a DBA reads before a schema change: one record per thing to look
+at, either `rows` (a backfill some stored rows can't take) or `statement`
+(a statement a linter flags for a lock or rewrite). A finding gives its
+location (a column, or a file and line), the evidence that the change is
+fine and its source, the evidence `without` its assumptions, an example
+row, read-only `count` and `sample` queries (rendered by a dialect's
+`counts` templates through `StoreDialect.countQueries`), remedies with
+their own evidence and SQL, and assumptions a person confirms or rejects.
+
+A finding is static. A database's counts live in
+`tribrach.finding-counts.v1` (`schema/finding-counts.schema.json`), so the
+same findings read against staging and production. The verdict is computed
+by `verdictOf`, never chosen by a writer: failing rows in a count make a
+`rows` finding `blocked`; a rejected assumption leaves the evidence
+`without` it; refuted evidence is never `safe` and needs a count to be
+more than `unknown` for rows; tested, checked or proved is `safe` once no
+assumption is unconfirmed. `verdict_safe_iff`, `verdict_ne_safe_of_refuted`
+and `verdict_blocked_of_failing` pin it down. `StoreFacets.Linter.findings`
+turns a linter's report into statement findings (`findingOf_not_safe`).
+When a dialect has `counts`, `fillPlanOf` also runs each case's count and
+sample queries before the change, so a store run checks that the queries
+count exactly the rows core's new table refuses. Writers for other tools
+(SARIF, catalog assertions) belong to the instruments and only translate.
+
 ## Logic layer
 
 `Tribrach.Logic` is a small Datalog engine with "unless" (negated) atoms.

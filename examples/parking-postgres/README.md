@@ -52,6 +52,16 @@ writes those sessions down and asks the same of the stored rows.
   search's rows) for the minutes, clamped and grace fills to
   `exported/parking.fills.json` (`tribrach.fill-cases.v1`); `check.sh`
   fails if it drifts.
+- `ParkingStore/Findings.lean`: the same results as findings a DBA reads
+  (`tribrach.findings.v1`, `exported/parking.findings.json`).
+  `sessions.minutes` is proved under the assumption that only the app
+  writes `sessions` and refuted without it, so it needs a decision until
+  someone confirms the assumption (then it is safe) or a database's count
+  decides; its remedies are clamping (proved) and repairing the rows the
+  sample lists. `sessions.grace_until` is refuted with nothing to lean on,
+  so a count decides; capping it at the end of the instant range is
+  `checked` by the search. A data pack adds each store's count queries and
+  remedy SQL.
 - `ParkingStore/Recovery.lean`: paying and storing as separate steps,
   with a crash possible at every boundary and clients that retry. The
   naive design charges a retried request twice and can leave an

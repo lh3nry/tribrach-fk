@@ -433,6 +433,35 @@
         }
       },
       "description": "How the store spells a backfill, for fill plans (Tribrach.FillPlan): addColumn {table} {column} {type}; update {table} {column} {expr}; addCheck {table} {name} {expr}; setNotNull {table} {column}; add, sub, mul, max, min {a} {b}; div {a} {n}; null, the null literal for division by zero. Listing them claims they compute Expr.eval: null when either side is null, and division truncating toward zero."
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "count",
+        "sample",
+        "isNull",
+        "fails",
+        "disj"
+      ],
+      "properties": {
+        "count": {
+          "type": "string"
+        },
+        "sample": {
+          "type": "string"
+        },
+        "isNull": {
+          "type": "string"
+        },
+        "fails": {
+          "type": "string"
+        },
+        "disj": {
+          "type": "string"
+        }
+      },
+      "description": "Read-only queries that count the rows a backfill can't fill, for findings (Tribrach.Finding): count {table} {failing} gives one row with rows and failing; sample {table} {columns} {failing} {order} {n}; isNull {value}; fails {check} (true when a check is false; a check on null passes); disj joins the parts of {failing}."
     }
   }
 }

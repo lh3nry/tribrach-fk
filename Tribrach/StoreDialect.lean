@@ -186,6 +186,24 @@ structure FillSql where
   null : String
   deriving ToJson, FromJson, Repr, BEq
 
+/-- Read-only queries that count the rows a backfill can't fill, for
+findings (`Tribrach.Finding`). Placeholders:
+
+* `count`: `{table}`, `{failing}`; gives one row with `rows` (all rows) and
+  `failing`;
+* `sample`: `{table}`, `{columns}`, `{failing}`, `{order}`, `{n}`;
+* `isNull`: `{value}`, true when a value is null;
+* `fails`: `{check}`, true when a check expression is false (a check on a
+  null passes, as a table check does);
+* `disj` joins the parts of `{failing}`. -/
+structure CountSql where
+  count : String
+  sample : String
+  isNull : String
+  fails : String
+  disj : String
+  deriving ToJson, FromJson, Repr, BEq
+
 end StoreDialect
 
 open Lean StoreDialect in
@@ -204,6 +222,8 @@ structure StoreDialect where
   probes : Probes
   /-- Backfills, for fill plans; a dialect without them has none. -/
   fills : Option FillSql := none
+  /-- Count queries for findings; a dialect without them has none. -/
+  counts : Option CountSql := none
   deriving ToJson, FromJson, Repr, BEq
 
 namespace StoreDialect
@@ -290,9 +310,9 @@ def need (what : String) : Option α → Except String α
   | some a => pure a
   | none => throw s!"dialect has no {what}"
 
-/-- The expression for a check the store enforces. -/
-def checkExpr (d : StoreDialect) (c : Check) : Except String String :=
-  let col := d.ident.apply c.col
+/-- The expression for a check the store enforces, on the SQL `col` stands
+for (the quoted column, or an expression computing its value). -/
+def checkExprOn (d : StoreDialect) (c : Check) (col : String) : Except String String :=
   match c with
   | .range _ lo hi => do
     bounds d (← need "range" d.checks.range) col (lo.map toString) (hi.map toString)
@@ -313,6 +333,9 @@ def checkExpr (d : StoreDialect) (c : Check) : Except String String :=
     pure (fill t [("column", col), ("value", l)])
   | .notNull _ => throw "not-null is a column attribute"
   | .shape .. => throw "shapes are the app's"
+
+/-- The expression for a check the store enforces. -/
+def checkExpr (d : StoreDialect) (c : Check) : Except String String := d.checkExprOn c (d.ident.apply c.col)
 
 def typeOf (d : StoreDialect) : Kind → String
   | .bool => d.types.bool | .int => d.types.int | .text => d.types.text
@@ -405,6 +428,10 @@ def issues (d : StoreDialect) : List String :=
     ("fills.add", f.add, ["a", "b"]), ("fills.sub", f.sub, ["a", "b"]), ("fills.mul", f.mul, ["a", "b"]),
     ("fills.div", f.div, ["a", "n"]), ("fills.max", f.max, ["a", "b"]), ("fills.min", f.min, ["a", "b"]),
     ("fills.null", f.null, [])]).getD []
+  let counts : List (String × String × List String) := (d.counts.map fun c => [
+    ("counts.count", c.count, ["table", "failing"]),
+    ("counts.sample", c.sample, ["table", "columns", "failing", "order", "n"]),
+    ("counts.isNull", c.isNull, ["value"]), ("counts.fails", c.fails, ["check"])]).getD []
   let all : List (String × String × List String) := [
     ("templates.createTable", t.createTable, ["table", "items"]),
     ("templates.column", t.column, ["column", "type", "notNull"]),
@@ -423,7 +450,7 @@ def issues (d : StoreDialect) : List String :=
     ("naming.unique", d.naming.unique, ["table", "n"]),
     ("naming.foreignKey", d.naming.foreignKey, ["table", "n"]),
     ("naming.check", d.naming.check, ["table", "n"]),
-    ("naming.notNull", d.naming.notNull, ["table", "column"])] ++ checks ++ fills
+    ("naming.notNull", d.naming.notNull, ["table", "column"])] ++ checks ++ fills ++ counts
   all.flatMap fun (where_, tmpl, keys) =>
     (placeholders tmpl).filter (!keys.contains ·) |>.map fun k =>
       s!"TR0801 dialect {d.id}: {where_} names {"{"}{k}{"}"}, which it is never given"

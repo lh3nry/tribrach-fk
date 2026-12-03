@@ -797,9 +797,22 @@ def facet_import(fs, l, version, files, report):
             claims.append(c)
         sections.append({"name": f["id"], "claims": claims})
     level = level_all([c["level"] for s in sections for c in s["claims"]])
+    statement = []
+    for h in fds:
+        if not facets_of(h["rule"]):
+            continue
+        fcs = [f for f in fs["facets"] if f["id"] in facets_of(h["rule"])]
+        statement.append({
+            "id": f"{h['file']}:{h['line']}:{h['rule']}", "title": h["message"], "kind": "statement",
+            "location": {"statement": {"file": h["file"], "line": h["line"]}}, "level": "refuted",
+            "source": f"{l['tool']} {version}, rule {h['rule']}", "without": "unknown",
+            "why": f"{l['tool']} reports {h['rule']}, so the statement breaks: " + "; ".join(f"{f['id']} ({f['statement']})" for f in fcs),
+            "remedies": [{"id": f"safer.{f['id']}", "about": f["safer"], "level": "assumed", "source": "facets file"} for f in fcs if "safer" in f],
+            "assumptions": [], "verdict": "needs-decision"})
     return {"findings": fds,
             "report": {"format": "tribrach.evidence.v1", "title": f"{l['tool']} {version}", "level": level, "sections": sections},
-            "unmapped": [h for h in fds if not facets_of(h["rule"])]}
+            "unmapped": [h for h in fds if not facets_of(h["rule"])],
+            "statementFindings": {"format": "tribrach.findings.v1", "about": f"{l['tool']} {version}", "findings": statement}}
 
 
 def facet_issues(fs):
@@ -977,6 +990,9 @@ FILL_PLACEHOLDERS = {
     "add": ["a", "b"], "sub": ["a", "b"], "mul": ["a", "b"], "div": ["a", "n"],
     "max": ["a", "b"], "min": ["a", "b"], "null": []}
 
+COUNT_PLACEHOLDERS = {"count": ["table", "failing"], "sample": ["table", "columns", "failing", "order", "n"],
+                      "isNull": ["value"], "fails": ["check"]}
+
 
 def dialect_issues(d):
     slots = [(f"{a}.{b}", d[a][b], keys) for (a, b), keys in DIALECT_PLACEHOLDERS.items()]
@@ -989,6 +1005,9 @@ def dialect_issues(d):
             slots.append((f"checks.{k}", ch[k], ["column", extra]))
     if "pattern" in ch:
         slots.append(("checks.pattern.expr", ch["pattern"]["expr"], ["column", "regex"]))
+    cnt = d.get("counts")
+    if cnt:
+        slots += [(f"counts.{k}", cnt[k], keys) for k, keys in COUNT_PLACEHOLDERS.items()]
     fills = d.get("fills")
     if fills:
         slots += [(f"fills.{k}", fills[k], keys) for k, keys in FILL_PLACEHOLDERS.items()]
@@ -996,7 +1015,7 @@ def dialect_issues(d):
              "templates.check", "templates.insert", "templates.delete", "templates.select", "templates.param",
              "templates.keyEq", "templates.orderBy", "templates.orderText", "naming.primaryKey", "naming.unique", "naming.foreignKey", "naming.check", "naming.notNull",
              "checks.range.min", "checks.range.max", "checks.length.min", "checks.length.max", "checks.multipleOf",
-             "checks.pattern.expr", "checks.oneOf", "checks.equals"] + [f"fills.{k}" for k in FILL_PLACEHOLDERS]
+             "checks.pattern.expr", "checks.oneOf", "checks.equals"] + [f"fills.{k}" for k in FILL_PLACEHOLDERS] + [f"counts.{k}" for k in COUNT_PLACEHOLDERS]
     slots.sort(key=lambda s: order.index(s[0]))
     return [f"TR0801 dialect {d['id']}: {w} names {{{k}}}, which it is never given"
             for w, tmpl, keys in slots for k in placeholders(tmpl) if k not in keys]
@@ -1038,6 +1057,24 @@ def fill_outcome(fs, row, patterns):
     filled = dict(row)
     filled[fs["fill"]["col"]] = value
     return {"old": verdict(fs["old"], row, patterns), "value": value, "new": verdict(fs["new"], filled, patterns)}
+
+
+# --- findings.json: the verdict rule ---------------------------------------
+
+STRONG = {"tested", "checked", "proved"}
+
+
+def finding_verdict(f, count):
+    """The verdict for a finding (tribrach.findings.v1) and its count on one database, or None."""
+    states = [a["state"] for a in f["assumptions"]]
+    if f["kind"] == "rows" and count is not None and count["failing"] > 0:
+        return "blocked"
+    level = f["without"] if "rejected" in states else f["level"]
+    if level == "refuted":
+        return "needs-decision" if f["kind"] == "statement" or count is not None else "unknown"
+    if level in STRONG:
+        return "needs-decision" if "unconfirmed" in states else "safe"
+    return "unknown"
 
 
 def report(label, got, want):
@@ -1125,6 +1162,17 @@ def main():
                 failed |= report(f"fill: {path.name} {fs['id']} {c['id']}", got, c["outcome"])
                 want = {"accepts": True, "fails": []} if "accepts" in c["expect"] else {"accepts": False, "fails": c["expect"]["refuses"]}
                 failed |= report(f"fill: {path.name} {fs['id']} {c['id']} meets its expectation", got["new"], want)
+    fd = json.loads((CASES / "findings.json").read_text())
+    for i, c in enumerate(fd["verdicts"]):
+        f = {"kind": c["kind"], "level": c["level"], "without": c["without"],
+             "assumptions": [{"state": st} for st in c["assumptions"]]}
+        failed |= report(f"findings: verdict {i}", finding_verdict(f, c["count"]), c["verdict"])
+    counts = {c["finding"]: c for c in fd["counts"]["counts"]}
+    failed |= report("findings: verdicts on one database",
+                     {f["id"]: finding_verdict(f, counts.get(f["id"])) for f in fd["findings"]["findings"]}, fd["expect"])
+    for path in (ROOT / "examples" / "parking-postgres" / "exported" / "parking.findings.json",):
+        for f in json.loads(path.read_text())["findings"] + fd["findings"]["findings"]:
+            failed |= report(f"findings: {f['id']} with no count", finding_verdict(f, None), f["verdict"])
     rd = json.loads((CASES / "readiness.json").read_text())
     for c in rd["cases"]:
         failed |= report(f"readiness: {c['id']}", readiness(c["spec"], c["reports"]), c["expect"])

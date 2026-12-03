@@ -1,4 +1,5 @@
 import Tribrach.Evidence
+import Tribrach.Finding
 
 /-!
 # Store facets
@@ -196,6 +197,39 @@ theorem claimFor_tested_iff (l : Linter) (v : String) (fds : List Finding) (f : 
     (l.claimFor v fds f file).level = .tested ↔ (l.hits fds f.id file).isEmpty = true := by
   unfold Linter.claimFor
   cases h : (l.hits fds f.id file).isEmpty <;> simp [h]
+
+/-! ## Findings
+
+A linter finding the mapping knows becomes a `statement` finding
+(`Tribrach.Finding`): the statement breaks each facet the rule is about,
+so the claim is `refuted`, and its verdict is `needs-decision` (whether a
+lock or rewrite matters depends on the table and its traffic). A facet's
+safer way, when the facets file gives one, is a remedy whose evidence is
+`assumed`: the file states it, no tool has checked it for this statement. -/
+
+/-- The finding for one linter finding. -/
+def Linter.findingOf (fs : StoreFacets) (l : Linter) (version : String) (f : Finding) :
+    Tribrach.Finding.Finding :=
+  let facets := fs.facets.filter fun x => (l.facetsOf f.rule).contains x.id
+  { id := s!"{f.file}:{f.line}:{f.rule}", title := f.message, kind := .statement
+    location := .statement f.file f.line, level := .refuted
+    source := s!"{l.tool} {version}, rule {f.rule}"
+    why := s!"{l.tool} reports {f.rule}, so the statement breaks: " ++
+      "; ".intercalate (facets.map fun x => s!"{x.id} ({x.statement})")
+    remedies := facets.filterMap fun x => x.safer.map fun s =>
+      { id := s!"safer.{x.id}", about := s, level := .assumed, source := some "facets file" } }
+
+/-- The findings for a linter's report: one per finding whose rule the
+mapping knows, in the report's order. -/
+def Linter.findings (fs : StoreFacets) (l : Linter) (version : String) (findings : List Finding) :
+    List Tribrach.Finding.Finding :=
+  (findings.filter fun f => !(l.facetsOf f.rule).isEmpty).map (l.findingOf fs version)
+
+/-- A linter's finding is never `safe`, with or without a count. -/
+theorem findingOf_not_safe (fs : StoreFacets) (l : Linter) (v : String) (f : Finding)
+    (c : Option Tribrach.Finding.Count) : ((l.findingOf fs v f).verdict c) ≠ .safe := by
+  unfold Tribrach.Finding.Finding.verdict
+  exact Tribrach.Finding.verdict_ne_safe_of_refuted _ _ _ _ _ _ _ (by simp [Linter.findingOf, Tribrach.Finding.effective])
 
 /-! ## Issues -/
 

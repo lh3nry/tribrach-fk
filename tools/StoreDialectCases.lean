@@ -115,7 +115,11 @@ def full : StoreDialect := {
     add := "({a} + {b})", sub := "({a} - {b})", mul := "({a} * {b})", div := "({a} / {n})"
     max := "(CASE WHEN {a} IS NULL OR {b} IS NULL THEN NULL WHEN {a} >= {b} THEN {a} ELSE {b} END)"
     min := "(CASE WHEN {a} IS NULL OR {b} IS NULL THEN NULL WHEN {a} <= {b} THEN {a} ELSE {b} END)"
-    null := "NULL" } }
+    null := "NULL" }
+  counts := some {
+    count := "SELECT COUNT(*) AS rows, COUNT(CASE WHEN {failing} THEN 1 END) AS failing FROM {table}"
+    sample := "SELECT {columns} FROM {table} WHERE {failing} ORDER BY {order} LIMIT {n}"
+    isNull := "{value} IS NULL", fails := "NOT COALESCE({check}, TRUE)", disj := " OR " } }
 
 /-- A store with few checks and no `SET NULL`: most checks go to the app. -/
 def plain : StoreDialect := { full with
@@ -198,6 +202,9 @@ def fillPlan : Except String StorePlan.Plan :=
     (source := some "tests/conformance/fill.json")
 
 #guard fillPlan.toBool
+-- The count queries for the "sum" set: a required total in 0..100.
+#guard (FillSuite.sets.head?.bind fun s => (full.countQueries s).toOption.map (·.count)) == some
+  "SELECT COUNT(*) AS rows, COUNT(CASE WHEN (\"a\" + (\"b\" * 2)) IS NULL OR NOT COALESCE((\"a\" + (\"b\" * 2)) >= 0 AND (\"a\" + (\"b\" * 2)) <= 100, TRUE) THEN 1 END) AS failing FROM \"items\""
 #guard (fillPlan.toOption.map (·.cases.length)) == some (FillSuite.sets.map (·.cases.length)).sum
 -- Division by zero is the null literal, and a negative literal can't run
 -- into a minus sign.
@@ -220,7 +227,7 @@ def file : Json := Json.mkObj [
       ("expect", refusalJson (full.refusal rendered op code name))]).toArray)]),
   ("plan", Json.mkObj [("about", Json.str "tools/StoreDialectCases.lean runs StoreDialect.planOf with the full dialect on the table suite (Tribrach.TableSuite, the cases in tables.json): a step core accepts is ok; the step core refuses is refused with the code and constraint the dialect reports for it, ending the case; a step refused by a check the app enforces is ok in the store, ending the case; a case core finishes ends with a query per table giving core's rows, every column, sorted by primary key."),
     ("plan", match suitePlan with | .ok p => p.toJson | .error e => Json.mkObj [("error", Json.str e)])]),
-  ("fillPlan", Json.mkObj [("about", Json.str "tools/StoreDialectCases.lean runs StoreDialect.fillPlanOf with the full dialect on the fill suite (Tribrach.FillSuite, the sets in fill.json). The setup creates the sets' shared old table without foreign keys. Each case inserts its row as plan does (a row core's old table refuses ends the case there); then adds the new column with no constraints (fills.addColumn), runs the fill as one fills.update with the expression spelled by the fills templates (a column is its quoted name, a negative literal is parenthesized, division by zero is fills.null), and reads the column back, which must be the expression's value; then adds the new column's checks in the new table's order, skipping those the app enforces (fills.setNotNull for not-null, else fills.addCheck with the name and expression the new table renders with): ok while the value passes, and the first it fails is refused with the code and constraint the dialect reports for it, ending the case."),
+  ("fillPlan", Json.mkObj [("about", Json.str "tools/StoreDialectCases.lean runs StoreDialect.fillPlanOf with the full dialect on the fill suite (Tribrach.FillSuite, the sets in fill.json). The setup creates the sets' shared old table without foreign keys. Each case inserts its row as plan does (a row core's old table refuses ends the case there); then adds the new column with no constraints (fills.addColumn), runs the fill as one fills.update with the expression spelled by the fills templates (a column is its quoted name, a negative literal is parenthesized, division by zero is fills.null), and reads the column back, which must be the expression's value (before adding the column, with counts templates, it runs the count query, one row with rows 1 and failing 1 exactly when core's new table refuses the filled row, and the sample query, which shows the row's key and read columns exactly then; the failing condition is counts.isNull of the expression for a not-null check and counts.fails of the check on the expression otherwise, joined by counts.disj); then adds the new column's checks in the new table's order, skipping those the app enforces (fills.setNotNull for not-null, else fills.addCheck with the name and expression the new table renders with): ok while the value passes, and the first it fails is refused with the code and constraint the dialect reports for it, ending the case."),
     ("plan", match fillPlan with | .ok p => p.toJson | .error e => Json.mkObj [("error", Json.str e)])])]
 
 -- The renderer refuses what it must and reads refusals back.
