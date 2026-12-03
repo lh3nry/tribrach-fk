@@ -29,6 +29,11 @@ does an acceptable value exist for every row?
 * A second fill, `grace_until = expires_at + 300`, where the search finds an
   expiry near the end of 9999 with no acceptable value.
 
+* `clamped_breaks_charge`: a clamped row passes the column and breaks the
+  charge rule, which spans columns.
+* `fillSets`: every case as `tribrach.fill-cases.v1`, written to
+  `exported/parking.fills.json` by `lake exe export`.
+
 So the proof covers rows written through the model, and a real database's
 rows outside it are an empirical question: a count of rows where the filled
 value fails the new checks. That count is what a DBA decides on (repair,
@@ -208,6 +213,78 @@ def graceSearched : Option (Row × List Check) × Nat := grace.search v1 v3 samp
 #guard match graceSearched.1 with
   | some (r, fs) => r.get "expires_at" == .int (instantMax - 1) && fs.map (Check.id "sessions") == ["sessions.grace_until.range"]
   | none => false
+
+/-! ## Clamping passes the column and breaks the charge
+
+A session's charge is the zone's rate for its length (`Meters.charge`), a
+rule across columns that no column check sees. A clamped row keeps its
+charge while its minutes change, so the two disagree: `clamped_conforms`
+is about the column, not about the session making sense. -/
+
+/-- The charge rule on a filled row: the zone's rate for its minutes. -/
+def chargeAgrees (r : Row) : Bool :=
+  match r.get "zone", r.get "minutes", r.get "charged" with
+  | .text z, .int m, .int c => match Meters.rate? z with
+    | some rate => m ≥ 0 && (Meters.charge rate m.toNat : Int) == c
+    | none => false
+  | _, _, _ => false
+
+/-- **A clamped row passes the new column and breaks the charge rule**:
+the sample (zone A1, 15 minutes, 125 charged) keeps the rule once filled;
+the zero-length row is clamped to 1 minute, whose charge would be 0, not
+125. -/
+theorem clamped_breaks_charge :
+    chargeAgrees (fill.apply sample) = true ∧ chargeAgrees (clamped.apply zeroLength) = false := by
+  constructor <;> simp [chargeAgrees, Fill.apply, clamped, fill, sample, zeroLength, setAll, Expr.eval,
+    Expr.eval.bin, Row.get, Meters.rate?, Meters.zones, Meters.charge] <;> decide
+
+/-! ## Named cases (`exported/parking.fills.json`)
+
+The rows above, and a few more, as `tribrach.fill-cases.v1`, so a change to
+the model, the tables or a fill shows up as a changed file, and a store can
+run the same rows. -/
+
+def span (starts ends : Int) : Row := setAll sample [("starts_at", .int starts), ("expires_at", .int ends)]
+
+def t0 : Int := 1767225600
+
+def overMax : Row := span t0 (t0 + 241 * 60)
+def notWhole : Row := span t0 (t0 + 899)
+def nearEnd : Row := span t0 (instantMax - 1)
+
+def minuteCases : List FillCase := [
+  { id := "model-15-minutes", about := "a session the model writes: 15 minutes", row := sample },
+  { id := "zero-length", about := "ends as it starts: 0 minutes, under the range", row := zeroLength },
+  { id := "negative", about := "ends 90 s before it starts: truncates to -1", row := negative },
+  { id := "over-240", about := "241 minutes, over the range (a manual extension)", row := overMax },
+  { id := "not-whole-minutes", about := "899 s truncates to 14: the column accepts it, though the model only writes 15-minute steps", row := notWhole },
+  { id := "no-expiry", about := "no expiry: the old table refuses it and the value is null", row := noExpiry },
+  { id := "ends-near-9999", about := "an expiry at the end of the instant range: far over 240 minutes", row := nearEnd }] ++
+  (match searched.1 with
+   | some (r, _) => [{ id := "search-found", about := "the bounded search's first row", row := r }]
+   | none => [])
+
+def fillSets : List FillSet := [
+  { id := "minutes", about := "sessions.minutes = (expires_at - starts_at) / 60, required, 1 to 240"
+    old := v1, new := v2, fill, cases := minuteCases },
+  { id := "minutes-clamped", about := "sessions.minutes = min(240, max(1, (expires_at - starts_at) / 60))"
+    old := v1, new := v2, fill := clamped, cases := minuteCases },
+  { id := "grace-until", about := "sessions.grace_until = expires_at + 300, a required instant"
+    old := v1, new := v3, fill := grace
+    cases := [
+      { id := "model-15-minutes", about := "a session the model writes", row := sample },
+      { id := "ends-near-9999", about := "an expiry one second before the end of the instant range: 300 s later is past it", row := nearEnd }] ++
+      (match graceSearched.1 with
+       | some (r, _) => [{ id := "search-found", about := "the bounded search's first row", row := r }]
+       | none => []) }]
+
+#guard fillSetsProblems fillSets == []
+
+def fillsPath : System.FilePath := "exported/parking.fills.json"
+
+def fillsText : String := (fillCasesFile
+  "What each backfill of the parking sessions table does to named rows, from Parking.Store.Minutes. Written by `lake exe export`."
+  (some "examples/parking-postgres/ParkingStore/Minutes.lean") fillSets).pretty ++ "\n"
 
 def renderRow (r : Row) (cols : List String) : String :=
   ", ".intercalate (cols.map fun c => match r.get c with

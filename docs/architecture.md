@@ -447,7 +447,12 @@ filled column. `Fill.search` tries the read columns' boundary values for a
 row the old table accepts and the new one refuses once filled; a row it
 finds is a counterexample, and finding none is `checked`. A failing row's
 count in a real store is a query the store runs; the expression and checks
-are what a dialect renders it from (#75, #77).
+are what a dialect renders it from (#75, #77). `tribrach.fill-cases.v1`
+(`fillCasesFile`, `schema/fill-cases.schema.json`) writes fills with named
+rows and their outcomes: old table's verdict, the value, the new table's
+verdict. `tests/conformance/fill.json` holds neutral cases; an example
+exports its own, so a change to the model, tables or expression shows up as
+a changed file, and a store can run the same rows.
 
 ## Logic layer
 

@@ -1,6 +1,6 @@
 # Verification report: persisted parking sessions
 
-Overall: **unknown** (the weakest claim decides). 25 proved, 10 checked, 5 assumed, 9 unknown.
+Overall: **unknown** (the weakest claim decides). 26 proved, 10 checked, 5 assumed, 9 unknown.
 
 ## Model (Lean)
 
@@ -54,6 +54,7 @@ Overall: **unknown** (the weakest claim decides). 25 proved, 10 checked, 5 assum
 | CHECKED | Bounded search finds a row the sessions table accepts with no acceptable value: starts_at = -62167219200, expires_at = -62167219200; the filled row fails sessions.minutes.range | Tribrach.Table.Fill.search (49 rows from the read columns' boundary values) |
 | PROVED | A session that ends as it starts gets minutes = 0, which the new range check refuses. | theorem `Parking.Store.Minutes.zeroLength_minutes` |
 | PROVED | Clamping the value into range, min(240, max(1, (expires_at - starts_at) / 60)), passes the new checks for every row the sessions table accepts, model or not. | theorem `Parking.Store.Minutes.clamped_conforms` |
+| PROVED | Clamping is about the column, not the session: a clamped zero-length row reads as 1 minute while keeping its 125 charge, so it breaks the rule that the charge is the zone's rate for the length. | theorem `Parking.Store.Minutes.clamped_breaks_charge` |
 | CHECKED | Bounded search finds a row the sessions table accepts with no acceptable grace_until = expires_at + 300: expires_at = 253402300798; the filled row fails sessions.grace_until.range | Tribrach.Table.Fill.search (7 rows from the read columns' boundary values) |
 | UNKNOWN | How many rows in a real database fail the new checks once filled: rows written outside the model, or before its rules held. | a count query on the store (tribrach-data) |
 

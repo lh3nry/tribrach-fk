@@ -992,6 +992,44 @@ def dialect_issues(d):
             for w, tmpl, keys in slots for k in placeholders(tmpl) if k not in keys]
 
 
+# --- fill.json: what a fill does to a row ----------------------------------
+
+def _int(v):
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def eval_expr(e, row):
+    """An Expr's value on a row: an int, or None. Division truncates toward zero."""
+    if "col" in e:
+        v = row.get(e["col"])
+        return v if _int(v) else None
+    if "lit" in e:
+        return e["lit"]
+    op, args = e["op"], e["args"]
+    if op == "div":
+        a, n = eval_expr(args[0], row), args[1]["lit"]
+        if a is None or n == 0:
+            return None
+        q = abs(a) // n
+        return -q if a < 0 else q
+    x, y = eval_expr(args[0], row), eval_expr(args[1], row)
+    if x is None or y is None:
+        return None
+    return {"add": x + y, "sub": x - y, "mul": x * y, "max": max(x, y), "min": min(x, y)}[op]
+
+
+def verdict(table, row, patterns):
+    fails = [c["id"] for c in table["checks"] if not check_holds(c, row, patterns)]
+    return {"accepts": not fails, "fails": fails}
+
+
+def fill_outcome(fs, row, patterns):
+    value = eval_expr(fs["fill"]["expr"], row)
+    filled = dict(row)
+    filled[fs["fill"]["col"]] = value
+    return {"old": verdict(fs["old"], row, patterns), "value": value, "new": verdict(fs["new"], filled, patterns)}
+
+
 def report(label, got, want):
     ok = got == want
     print(f"{'ok  ' if ok else 'FAIL'} {label}")
@@ -1069,6 +1107,11 @@ def main():
     rendered = next(c for c in sd["render"] if c["id"] == rf["render"])["expect"]
     for c in rf["cases"]:
         failed |= report(f"store-dialect: refusal {c['id']}", dialect_refusal(d, rendered, c["op"], c["code"], c["name"]), c["expect"])
+    for path in (CASES / "fill.json", ROOT / "examples" / "parking-postgres" / "exported" / "parking.fills.json"):
+        fl = json.loads(path.read_text())
+        for fs in fl["fills"]:
+            for c in fs["cases"]:
+                failed |= report(f"fill: {path.name} {fs['id']} {c['id']}", fill_outcome(fs, c["row"], patterns), c["outcome"])
     rd = json.loads((CASES / "readiness.json").read_text())
     for c in rd["cases"]:
         failed |= report(f"readiness: {c['id']}", readiness(c["spec"], c["reports"]), c["expect"])

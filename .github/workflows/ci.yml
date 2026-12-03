@@ -38,6 +38,8 @@ jobs:
         run: lake env lean --run tools/StorePlanCases.lean
       - name: Store dialect conformance cases match Tribrach.StoreDialect
         run: lake env lean --run tools/StoreDialectCases.lean
+      - name: Fill conformance cases match Tribrach.Conform
+        run: lake env lean --run tools/FillCases.lean
       - name: Readiness conformance cases match Tribrach.Readiness
         run: lake env lean --run tools/ReadinessCases.lean
       - name: A readiness assessment follows its schema and exits by verdict

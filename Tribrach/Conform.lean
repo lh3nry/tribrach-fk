@@ -211,6 +211,63 @@ def Fill.search (old new : Table) (fl : Fill) (base : Row) : Option (Row × List
     else none
   (found, rows.length)
 
+/-! ## Fill cases: `tribrach.fill-cases.v1`
+
+Named rows with what a fill does to them: whether the old table accepts
+the row (and which checks it fails), the computed value, and whether the
+new table accepts the filled row (and which checks it fails). A store runs
+the same cases (insert into the old table, fill, add the new checks) and
+must agree; a change to the model, the tables or the expression shows up as
+a changed file. -/
+
+structure FillCase where
+  id : String
+  about : String
+  row : Row
+
+/-- One fill, its tables and its cases. -/
+structure FillSet where
+  id : String
+  about : String
+  old : Table
+  new : Table
+  fill : Fill
+  cases : List FillCase
+
+def failingIds (t : Table) (r : Row) : List String := (failing t r).map (·.id t.name)
+
+private def verdictJson (t : Table) (r : Row) : Json :=
+  Json.mkObj [("accepts", Json.bool (valid t r)), ("fails", Json.arr ((failingIds t r).map Json.str).toArray)]
+
+def FillSet.outcome (s : FillSet) (r : Row) : Json :=
+  Json.mkObj [("old", verdictJson s.old r), ("value", (s.fill.expr.eval r).toJson),
+    ("new", verdictJson s.new (s.fill.apply r))]
+
+def FillSet.toJson (s : FillSet) : Json := Json.mkObj [
+  ("id", Json.str s.id), ("about", Json.str s.about),
+  ("old", Table.toJson s.old), ("new", Table.toJson s.new), ("fill", s.fill.toJson),
+  ("cases", Json.arr (s.cases.map fun c => Json.mkObj [("id", Json.str c.id), ("about", Json.str c.about),
+    ("row", rowToJson c.row), ("outcome", s.outcome c.row)]).toArray)]
+
+/-- What makes a set unusable: repeated case ids, a fill column the new
+table doesn't have, or an expression reading a column the old table
+doesn't have. -/
+def FillSet.problems (s : FillSet) : List String :=
+  let ids := s.cases.map (·.id)
+  (if ids.eraseDups.length != ids.length then [s!"{s.id}: case ids repeat"] else []) ++
+  (if s.new.columns.any (·.name == s.fill.col) then [] else [s!"{s.id}: the new table has no column {s.fill.col}"]) ++
+  (s.fill.expr.cols.filter (fun c => !s.old.columns.any (·.name == c))).map
+    (fun c => s!"{s.id}: the old table has no column {c}")
+
+def fillCasesFile (about : String) (source : Option String) (sets : List FillSet) : Json :=
+  Json.mkObj ([("format", Json.str "tribrach.fill-cases.v1"), ("about", Json.str about)] ++
+    (source.map fun s => [("source", Json.str s)]).getD [] ++
+    [("fills", Json.arr (sets.map FillSet.toJson).toArray)])
+
+def fillSetsProblems (sets : List FillSet) : List String :=
+  let ids := sets.map (·.id)
+  (if ids.eraseDups.length != ids.length then ["fill ids repeat"] else []) ++ sets.flatMap (·.problems)
+
 /-! ## Evaluator cases
 
 Each constructor, `null` propagation, division by zero, and truncation

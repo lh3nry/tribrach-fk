@@ -1,7 +1,7 @@
 """Validate format goldens: everything in tests/<kind>/valid must pass and
 everything in tests/<kind>/invalid must fail, for captures, feedback reports,
 triage results, manifests, vectors, exchanges, version cases,
-evidence reports, owners files, store plans, store runs, readiness specs and
+evidence reports, owners files, store plans, store runs, fill cases, readiness specs and
 readiness assessments. Evidence reports, diffs and readiness assessments named on
 the command line are checked too
 (python tools/check_captures.py REPORT.json). Also checks the committed outputs of
@@ -41,6 +41,7 @@ SCHEMAS = {
         "store-plan.schema.json",
         "store-run.schema.json",
         "store-dialect.schema.json",
+        "fill-cases.schema.json",
         "readiness-spec.schema.json",
         "readiness.schema.json",
     )
@@ -72,6 +73,7 @@ STORE_FACETS = validator("store-facets.schema.json")
 STORE_PLAN = validator("store-plan.schema.json")
 STORE_RUN = validator("store-run.schema.json")
 STORE_DIALECT = validator("store-dialect.schema.json")
+FILL_CASES = validator("fill-cases.schema.json")
 READINESS_SPEC = validator("readiness-spec.schema.json")
 READINESS = validator("readiness.schema.json")
 
@@ -190,6 +192,28 @@ def store_plan_problems(doc):
         for n, step in enumerate(c["steps"], 1):
             if step["session"] not in c["sessions"]:
                 errs.append(f"case {c['id']} step {n} runs on unknown session {step['session']}")
+    return errs
+
+
+def expr_cols(e):
+    if "col" in e:
+        return [e["col"]]
+    return [c for a in e.get("args", []) for c in expr_cols(a)]
+
+
+def fill_cases_problems(doc):
+    errs = [e.message for e in FILL_CASES.iter_errors(doc)]
+    if errs:
+        return errs
+    ids = [f["id"] for f in doc["fills"]]
+    errs += [f"fill {i} appears twice" for i in sorted({i for i in ids if ids.count(i) > 1})]
+    for f in doc["fills"]:
+        cids = [c["id"] for c in f["cases"]]
+        errs += [f"fill {f['id']}: case {i} appears twice" for i in sorted({i for i in cids if cids.count(i) > 1})]
+        if f["fill"]["col"] not in [c["name"] for c in f["new"]["columns"]]:
+            errs.append(f"fill {f['id']}: the new table has no column {f['fill']['col']}")
+        old_cols = [c["name"] for c in f["old"]["columns"]]
+        errs += [f"fill {f['id']}: the old table has no column {c}" for c in expr_cols(f["fill"]["expr"]) if c not in old_cols]
     return errs
 
 
@@ -333,6 +357,9 @@ def check_exports():
           for c in json.loads((ROOT / "tests" / "conformance" / "readiness.json").read_text())["cases"] for r in c["reports"]],
         *[(f"conformance/readiness.json assessment {c['id']}", readiness_problems, c["expect"])
           for c in json.loads((ROOT / "tests" / "conformance" / "readiness.json").read_text())["cases"]],
+        ("conformance/fill.json", fill_cases_problems, json.loads((ROOT / "tests" / "conformance" / "fill.json").read_text())),
+        ("parking-postgres/exported/parking.fills.json", fill_cases_problems,
+         json.loads((ROOT / "examples" / "parking-postgres" / "exported" / "parking.fills.json").read_text())),
         ("conformance/replay.json vectors", vectors_problems, json.loads((ROOT / "tests" / "conformance" / "replay.json").read_text())["vectors"]),
     ]
     for name, check, doc in docs:
@@ -358,6 +385,7 @@ def main():
     failed |= check_goldens("store-plans", store_plan_problems)
     failed |= check_goldens("store-runs", schema_only(STORE_RUN))
     failed |= check_goldens("store-dialects", store_dialect_problems)
+    failed |= check_goldens("fill-cases", fill_cases_problems)
     failed |= check_goldens("readiness-specs", readiness_spec_problems)
     failed |= check_goldens("readiness", readiness_problems)
     for path in sys.argv[1:]:
