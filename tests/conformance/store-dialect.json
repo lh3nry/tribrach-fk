@@ -479,6 +479,14 @@
       "on": "any",
       "lookup": false,
       "code": "X0002"}],
+    "counts":
+    {"sample":
+     "SELECT {columns} FROM {table} WHERE {failing} ORDER BY {order} LIMIT {n}",
+     "isNull": "{value} IS NULL",
+     "fails": "NOT COALESCE({check}, TRUE)",
+     "disj": " OR ",
+     "count":
+     "SELECT COUNT(*) AS rows, COUNT(CASE WHEN {failing} THEN 1 END) AS failing FROM {table}"},
     "checks":
     {"range": {"min": "{column} >= {min}", "max": "{column} <= {max}"},
      "pattern":
@@ -689,6 +697,14 @@
       "on": "any",
       "lookup": false,
       "code": "X0002"}],
+    "counts":
+    {"sample":
+     "SELECT {columns} FROM {table} WHERE {failing} ORDER BY {order} LIMIT {n}",
+     "isNull": "{value} IS NULL",
+     "fails": "NOT COALESCE({check}, TRUE)",
+     "disj": " OR ",
+     "count":
+     "SELECT COUNT(*) AS rows, COUNT(CASE WHEN {failing} THEN 1 END) AS failing FROM {table}"},
     "checks":
     {"range": {"min": "{column} >= {min}", "max": "{column} <= {max}"},
      "oneOf": "{column} IN ({values})"}},
@@ -776,6 +792,14 @@
       "on": "any",
       "lookup": false,
       "code": "X0002"}],
+    "counts":
+    {"sample":
+     "SELECT {columns} FROM {table} WHERE {failing} ORDER BY {order} LIMIT {n}",
+     "isNull": "{value} IS NULL",
+     "fails": "NOT COALESCE({check}, TRUE)",
+     "disj": " OR ",
+     "count":
+     "SELECT COUNT(*) AS rows, COUNT(CASE WHEN {failing} THEN 1 END) AS failing FROM {table}"},
     "checks":
     {"range": {"min": "{column} >= {min}", "max": "{column} <= {max}"},
      "oneOf": "{column} IN ({values})"}},
@@ -863,6 +887,14 @@
       "on": "any",
       "lookup": false,
       "code": "X0002"}],
+    "counts":
+    {"sample":
+     "SELECT {columns} FROM {table} WHERE {failing} ORDER BY {order} LIMIT {n}",
+     "isNull": "{value} IS NULL",
+     "fails": "NOT COALESCE({check}, TRUE)",
+     "disj": " OR ",
+     "count":
+     "SELECT COUNT(*) AS rows, COUNT(CASE WHEN {failing} THEN 1 END) AS failing FROM {table}"},
     "checks":
     {"range": {"min": "{column} >= {min}", "max": "{column} <= {max}"},
      "oneOf": "{column} IN ({values})"}},
@@ -2205,6 +2237,14 @@
        "session": "main",
        "params": ["r1", 10, 5],
        "expect": "ok"},
+      {"sql":
+       "SELECT COUNT(*) AS rows, COUNT(CASE WHEN (\"a\" + (\"b\" * 2)) IS NULL OR NOT COALESCE((\"a\" + (\"b\" * 2)) >= 0 AND (\"a\" + (\"b\" * 2)) <= 100, TRUE) THEN 1 END) AS failing FROM \"items\"",
+       "session": "main",
+       "expect": {"rows": [{"rows": 1, "failing": 0}]}},
+      {"sql":
+       "SELECT \"id\", \"a\", \"b\" FROM \"items\" WHERE (\"a\" + (\"b\" * 2)) IS NULL OR NOT COALESCE((\"a\" + (\"b\" * 2)) >= 0 AND (\"a\" + (\"b\" * 2)) <= 100, TRUE) ORDER BY \"id\" COLLATE BINARY LIMIT 10",
+       "session": "main",
+       "expect": {"rows": []}},
       {"sql": "ALTER TABLE \"items\" ADD COLUMN \"total\" BIGINT",
        "session": "main",
        "expect": "ok"},
@@ -2229,6 +2269,14 @@
        "session": "main",
        "params": ["r2", 10],
        "expect": "ok"},
+      {"sql":
+       "SELECT COUNT(*) AS rows, COUNT(CASE WHEN (\"a\" + (\"b\" * 2)) IS NULL OR NOT COALESCE((\"a\" + (\"b\" * 2)) >= 0 AND (\"a\" + (\"b\" * 2)) <= 100, TRUE) THEN 1 END) AS failing FROM \"items\"",
+       "session": "main",
+       "expect": {"rows": [{"rows": 1, "failing": 1}]}},
+      {"sql":
+       "SELECT \"id\", \"a\", \"b\" FROM \"items\" WHERE (\"a\" + (\"b\" * 2)) IS NULL OR NOT COALESCE((\"a\" + (\"b\" * 2)) >= 0 AND (\"a\" + (\"b\" * 2)) <= 100, TRUE) ORDER BY \"id\" COLLATE BINARY LIMIT 10",
+       "session": "main",
+       "expect": {"rows": [{"id": "r2", "b": null, "a": 10}]}},
       {"sql": "ALTER TABLE \"items\" ADD COLUMN \"total\" BIGINT",
        "session": "main",
        "expect": "ok"},
@@ -2253,6 +2301,14 @@
        "session": "main",
        "params": ["r3", 90, 10],
        "expect": "ok"},
+      {"sql":
+       "SELECT COUNT(*) AS rows, COUNT(CASE WHEN (\"a\" + (\"b\" * 2)) IS NULL OR NOT COALESCE((\"a\" + (\"b\" * 2)) >= 0 AND (\"a\" + (\"b\" * 2)) <= 100, TRUE) THEN 1 END) AS failing FROM \"items\"",
+       "session": "main",
+       "expect": {"rows": [{"rows": 1, "failing": 1}]}},
+      {"sql":
+       "SELECT \"id\", \"a\", \"b\" FROM \"items\" WHERE (\"a\" + (\"b\" * 2)) IS NULL OR NOT COALESCE((\"a\" + (\"b\" * 2)) >= 0 AND (\"a\" + (\"b\" * 2)) <= 100, TRUE) ORDER BY \"id\" COLLATE BINARY LIMIT 10",
+       "session": "main",
+       "expect": {"rows": [{"id": "r3", "b": 10, "a": 90}]}},
       {"sql": "ALTER TABLE \"items\" ADD COLUMN \"total\" BIGINT",
        "session": "main",
        "expect": "ok"},
@@ -2281,6 +2337,14 @@
        "session": "main",
        "params": ["r4", -5, 0],
        "expect": "ok"},
+      {"sql":
+       "SELECT COUNT(*) AS rows, COUNT(CASE WHEN (\"a\" + (\"b\" * 2)) IS NULL OR NOT COALESCE((\"a\" + (\"b\" * 2)) >= 0 AND (\"a\" + (\"b\" * 2)) <= 100, TRUE) THEN 1 END) AS failing FROM \"items\"",
+       "session": "main",
+       "expect": {"rows": [{"rows": 1, "failing": 1}]}},
+      {"sql":
+       "SELECT \"id\", \"a\", \"b\" FROM \"items\" WHERE (\"a\" + (\"b\" * 2)) IS NULL OR NOT COALESCE((\"a\" + (\"b\" * 2)) >= 0 AND (\"a\" + (\"b\" * 2)) <= 100, TRUE) ORDER BY \"id\" COLLATE BINARY LIMIT 10",
+       "session": "main",
+       "expect": {"rows": [{"id": "r4", "b": 0, "a": -5}]}},
       {"sql": "ALTER TABLE \"items\" ADD COLUMN \"total\" BIGINT",
        "session": "main",
        "expect": "ok"},
@@ -2321,6 +2385,14 @@
        "session": "main",
        "params": ["m1", 90, 0],
        "expect": "ok"},
+      {"sql":
+       "SELECT COUNT(*) AS rows, COUNT(CASE WHEN NOT COALESCE(((\"a\" - \"b\") / 60) >= -10 AND ((\"a\" - \"b\") / 60) <= 10, TRUE) THEN 1 END) AS failing FROM \"items\"",
+       "session": "main",
+       "expect": {"rows": [{"rows": 1, "failing": 0}]}},
+      {"sql":
+       "SELECT \"id\", \"a\", \"b\" FROM \"items\" WHERE NOT COALESCE(((\"a\" - \"b\") / 60) >= -10 AND ((\"a\" - \"b\") / 60) <= 10, TRUE) ORDER BY \"id\" COLLATE BINARY LIMIT 10",
+       "session": "main",
+       "expect": {"rows": []}},
       {"sql": "ALTER TABLE \"items\" ADD COLUMN \"mins\" BIGINT",
        "session": "main",
        "expect": "ok"},
@@ -2343,6 +2415,14 @@
        "session": "main",
        "params": ["m2", -90, 0],
        "expect": "ok"},
+      {"sql":
+       "SELECT COUNT(*) AS rows, COUNT(CASE WHEN NOT COALESCE(((\"a\" - \"b\") / 60) >= -10 AND ((\"a\" - \"b\") / 60) <= 10, TRUE) THEN 1 END) AS failing FROM \"items\"",
+       "session": "main",
+       "expect": {"rows": [{"rows": 1, "failing": 0}]}},
+      {"sql":
+       "SELECT \"id\", \"a\", \"b\" FROM \"items\" WHERE NOT COALESCE(((\"a\" - \"b\") / 60) >= -10 AND ((\"a\" - \"b\") / 60) <= 10, TRUE) ORDER BY \"id\" COLLATE BINARY LIMIT 10",
+       "session": "main",
+       "expect": {"rows": []}},
       {"sql": "ALTER TABLE \"items\" ADD COLUMN \"mins\" BIGINT",
        "session": "main",
        "expect": "ok"},
@@ -2365,6 +2445,14 @@
        "session": "main",
        "params": ["m3", 59, 0],
        "expect": "ok"},
+      {"sql":
+       "SELECT COUNT(*) AS rows, COUNT(CASE WHEN NOT COALESCE(((\"a\" - \"b\") / 60) >= -10 AND ((\"a\" - \"b\") / 60) <= 10, TRUE) THEN 1 END) AS failing FROM \"items\"",
+       "session": "main",
+       "expect": {"rows": [{"rows": 1, "failing": 0}]}},
+      {"sql":
+       "SELECT \"id\", \"a\", \"b\" FROM \"items\" WHERE NOT COALESCE(((\"a\" - \"b\") / 60) >= -10 AND ((\"a\" - \"b\") / 60) <= 10, TRUE) ORDER BY \"id\" COLLATE BINARY LIMIT 10",
+       "session": "main",
+       "expect": {"rows": []}},
       {"sql": "ALTER TABLE \"items\" ADD COLUMN \"mins\" BIGINT",
        "session": "main",
        "expect": "ok"},
@@ -2387,6 +2475,14 @@
        "session": "main",
        "params": ["m4", 1000, -1000],
        "expect": "ok"},
+      {"sql":
+       "SELECT COUNT(*) AS rows, COUNT(CASE WHEN NOT COALESCE(((\"a\" - \"b\") / 60) >= -10 AND ((\"a\" - \"b\") / 60) <= 10, TRUE) THEN 1 END) AS failing FROM \"items\"",
+       "session": "main",
+       "expect": {"rows": [{"rows": 1, "failing": 1}]}},
+      {"sql":
+       "SELECT \"id\", \"a\", \"b\" FROM \"items\" WHERE NOT COALESCE(((\"a\" - \"b\") / 60) >= -10 AND ((\"a\" - \"b\") / 60) <= 10, TRUE) ORDER BY \"id\" COLLATE BINARY LIMIT 10",
+       "session": "main",
+       "expect": {"rows": [{"id": "m4", "b": -1000, "a": 1000}]}},
       {"sql": "ALTER TABLE \"items\" ADD COLUMN \"mins\" BIGINT",
        "session": "main",
        "expect": "ok"},
@@ -2411,6 +2507,14 @@
        "session": "main",
        "params": ["m5", 90],
        "expect": "ok"},
+      {"sql":
+       "SELECT COUNT(*) AS rows, COUNT(CASE WHEN NOT COALESCE(((\"a\" - \"b\") / 60) >= -10 AND ((\"a\" - \"b\") / 60) <= 10, TRUE) THEN 1 END) AS failing FROM \"items\"",
+       "session": "main",
+       "expect": {"rows": [{"rows": 1, "failing": 0}]}},
+      {"sql":
+       "SELECT \"id\", \"a\", \"b\" FROM \"items\" WHERE NOT COALESCE(((\"a\" - \"b\") / 60) >= -10 AND ((\"a\" - \"b\") / 60) <= 10, TRUE) ORDER BY \"id\" COLLATE BINARY LIMIT 10",
+       "session": "main",
+       "expect": {"rows": []}},
       {"sql": "ALTER TABLE \"items\" ADD COLUMN \"mins\" BIGINT",
        "session": "main",
        "expect": "ok"},
@@ -2432,6 +2536,14 @@
        "session": "main",
        "params": ["c1", 250],
        "expect": "ok"},
+      {"sql":
+       "SELECT COUNT(*) AS rows, COUNT(CASE WHEN (CASE WHEN 5 IS NULL OR (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) IS NULL THEN NULL WHEN 5 <= (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) THEN 5 ELSE (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) END) IS NULL OR NOT COALESCE((CASE WHEN 5 IS NULL OR (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) IS NULL THEN NULL WHEN 5 <= (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) THEN 5 ELSE (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) END) >= 1 AND (CASE WHEN 5 IS NULL OR (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) IS NULL THEN NULL WHEN 5 <= (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) THEN 5 ELSE (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) END) <= 5, TRUE) THEN 1 END) AS failing FROM \"items\"",
+       "session": "main",
+       "expect": {"rows": [{"rows": 1, "failing": 0}]}},
+      {"sql":
+       "SELECT \"id\", \"a\" FROM \"items\" WHERE (CASE WHEN 5 IS NULL OR (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) IS NULL THEN NULL WHEN 5 <= (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) THEN 5 ELSE (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) END) IS NULL OR NOT COALESCE((CASE WHEN 5 IS NULL OR (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) IS NULL THEN NULL WHEN 5 <= (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) THEN 5 ELSE (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) END) >= 1 AND (CASE WHEN 5 IS NULL OR (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) IS NULL THEN NULL WHEN 5 <= (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) THEN 5 ELSE (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) END) <= 5, TRUE) ORDER BY \"id\" COLLATE BINARY LIMIT 10",
+       "session": "main",
+       "expect": {"rows": []}},
       {"sql": "ALTER TABLE \"items\" ADD COLUMN \"level\" BIGINT",
        "session": "main",
        "expect": "ok"},
@@ -2457,6 +2569,14 @@
        "session": "main",
        "params": ["c2", -1000],
        "expect": "ok"},
+      {"sql":
+       "SELECT COUNT(*) AS rows, COUNT(CASE WHEN (CASE WHEN 5 IS NULL OR (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) IS NULL THEN NULL WHEN 5 <= (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) THEN 5 ELSE (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) END) IS NULL OR NOT COALESCE((CASE WHEN 5 IS NULL OR (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) IS NULL THEN NULL WHEN 5 <= (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) THEN 5 ELSE (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) END) >= 1 AND (CASE WHEN 5 IS NULL OR (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) IS NULL THEN NULL WHEN 5 <= (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) THEN 5 ELSE (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) END) <= 5, TRUE) THEN 1 END) AS failing FROM \"items\"",
+       "session": "main",
+       "expect": {"rows": [{"rows": 1, "failing": 0}]}},
+      {"sql":
+       "SELECT \"id\", \"a\" FROM \"items\" WHERE (CASE WHEN 5 IS NULL OR (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) IS NULL THEN NULL WHEN 5 <= (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) THEN 5 ELSE (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) END) IS NULL OR NOT COALESCE((CASE WHEN 5 IS NULL OR (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) IS NULL THEN NULL WHEN 5 <= (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) THEN 5 ELSE (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) END) >= 1 AND (CASE WHEN 5 IS NULL OR (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) IS NULL THEN NULL WHEN 5 <= (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) THEN 5 ELSE (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) END) <= 5, TRUE) ORDER BY \"id\" COLLATE BINARY LIMIT 10",
+       "session": "main",
+       "expect": {"rows": []}},
       {"sql": "ALTER TABLE \"items\" ADD COLUMN \"level\" BIGINT",
        "session": "main",
        "expect": "ok"},
@@ -2482,6 +2602,14 @@
        "session": "main",
        "params": ["c3", 1000],
        "expect": "ok"},
+      {"sql":
+       "SELECT COUNT(*) AS rows, COUNT(CASE WHEN (CASE WHEN 5 IS NULL OR (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) IS NULL THEN NULL WHEN 5 <= (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) THEN 5 ELSE (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) END) IS NULL OR NOT COALESCE((CASE WHEN 5 IS NULL OR (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) IS NULL THEN NULL WHEN 5 <= (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) THEN 5 ELSE (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) END) >= 1 AND (CASE WHEN 5 IS NULL OR (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) IS NULL THEN NULL WHEN 5 <= (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) THEN 5 ELSE (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) END) <= 5, TRUE) THEN 1 END) AS failing FROM \"items\"",
+       "session": "main",
+       "expect": {"rows": [{"rows": 1, "failing": 0}]}},
+      {"sql":
+       "SELECT \"id\", \"a\" FROM \"items\" WHERE (CASE WHEN 5 IS NULL OR (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) IS NULL THEN NULL WHEN 5 <= (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) THEN 5 ELSE (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) END) IS NULL OR NOT COALESCE((CASE WHEN 5 IS NULL OR (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) IS NULL THEN NULL WHEN 5 <= (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) THEN 5 ELSE (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) END) >= 1 AND (CASE WHEN 5 IS NULL OR (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) IS NULL THEN NULL WHEN 5 <= (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) THEN 5 ELSE (CASE WHEN 1 IS NULL OR (\"a\" / 100) IS NULL THEN NULL WHEN 1 >= (\"a\" / 100) THEN 1 ELSE (\"a\" / 100) END) END) <= 5, TRUE) ORDER BY \"id\" COLLATE BINARY LIMIT 10",
+       "session": "main",
+       "expect": {"rows": []}},
       {"sql": "ALTER TABLE \"items\" ADD COLUMN \"level\" BIGINT",
        "session": "main",
        "expect": "ok"},
@@ -2508,6 +2636,14 @@
        "session": "main",
        "params": ["f1", 1, 7],
        "expect": "ok"},
+      {"sql":
+       "SELECT COUNT(*) AS rows, COUNT(CASE WHEN NOT COALESCE((CASE WHEN 0 IS NULL OR \"b\" IS NULL THEN NULL WHEN 0 >= \"b\" THEN 0 ELSE \"b\" END) >= 0 AND (CASE WHEN 0 IS NULL OR \"b\" IS NULL THEN NULL WHEN 0 >= \"b\" THEN 0 ELSE \"b\" END) <= 1000, TRUE) THEN 1 END) AS failing FROM \"items\"",
+       "session": "main",
+       "expect": {"rows": [{"rows": 1, "failing": 0}]}},
+      {"sql":
+       "SELECT \"id\", \"b\" FROM \"items\" WHERE NOT COALESCE((CASE WHEN 0 IS NULL OR \"b\" IS NULL THEN NULL WHEN 0 >= \"b\" THEN 0 ELSE \"b\" END) >= 0 AND (CASE WHEN 0 IS NULL OR \"b\" IS NULL THEN NULL WHEN 0 >= \"b\" THEN 0 ELSE \"b\" END) <= 1000, TRUE) ORDER BY \"id\" COLLATE BINARY LIMIT 10",
+       "session": "main",
+       "expect": {"rows": []}},
       {"sql": "ALTER TABLE \"items\" ADD COLUMN \"lo\" BIGINT",
        "session": "main",
        "expect": "ok"},
@@ -2531,6 +2667,14 @@
        "session": "main",
        "params": ["f2", 1, -3],
        "expect": "ok"},
+      {"sql":
+       "SELECT COUNT(*) AS rows, COUNT(CASE WHEN NOT COALESCE((CASE WHEN 0 IS NULL OR \"b\" IS NULL THEN NULL WHEN 0 >= \"b\" THEN 0 ELSE \"b\" END) >= 0 AND (CASE WHEN 0 IS NULL OR \"b\" IS NULL THEN NULL WHEN 0 >= \"b\" THEN 0 ELSE \"b\" END) <= 1000, TRUE) THEN 1 END) AS failing FROM \"items\"",
+       "session": "main",
+       "expect": {"rows": [{"rows": 1, "failing": 0}]}},
+      {"sql":
+       "SELECT \"id\", \"b\" FROM \"items\" WHERE NOT COALESCE((CASE WHEN 0 IS NULL OR \"b\" IS NULL THEN NULL WHEN 0 >= \"b\" THEN 0 ELSE \"b\" END) >= 0 AND (CASE WHEN 0 IS NULL OR \"b\" IS NULL THEN NULL WHEN 0 >= \"b\" THEN 0 ELSE \"b\" END) <= 1000, TRUE) ORDER BY \"id\" COLLATE BINARY LIMIT 10",
+       "session": "main",
+       "expect": {"rows": []}},
       {"sql": "ALTER TABLE \"items\" ADD COLUMN \"lo\" BIGINT",
        "session": "main",
        "expect": "ok"},
@@ -2553,6 +2697,14 @@
        "session": "main",
        "params": ["f3", 1],
        "expect": "ok"},
+      {"sql":
+       "SELECT COUNT(*) AS rows, COUNT(CASE WHEN NOT COALESCE((CASE WHEN 0 IS NULL OR \"b\" IS NULL THEN NULL WHEN 0 >= \"b\" THEN 0 ELSE \"b\" END) >= 0 AND (CASE WHEN 0 IS NULL OR \"b\" IS NULL THEN NULL WHEN 0 >= \"b\" THEN 0 ELSE \"b\" END) <= 1000, TRUE) THEN 1 END) AS failing FROM \"items\"",
+       "session": "main",
+       "expect": {"rows": [{"rows": 1, "failing": 0}]}},
+      {"sql":
+       "SELECT \"id\", \"b\" FROM \"items\" WHERE NOT COALESCE((CASE WHEN 0 IS NULL OR \"b\" IS NULL THEN NULL WHEN 0 >= \"b\" THEN 0 ELSE \"b\" END) >= 0 AND (CASE WHEN 0 IS NULL OR \"b\" IS NULL THEN NULL WHEN 0 >= \"b\" THEN 0 ELSE \"b\" END) <= 1000, TRUE) ORDER BY \"id\" COLLATE BINARY LIMIT 10",
+       "session": "main",
+       "expect": {"rows": []}},
       {"sql": "ALTER TABLE \"items\" ADD COLUMN \"lo\" BIGINT",
        "session": "main",
        "expect": "ok"},
@@ -2575,6 +2727,14 @@
        "session": "main",
        "params": ["d1", 8],
        "expect": "ok"},
+      {"sql":
+       "SELECT COUNT(*) AS rows, COUNT(CASE WHEN FALSE THEN 1 END) AS failing FROM \"items\"",
+       "session": "main",
+       "expect": {"rows": [{"rows": 1, "failing": 0}]}},
+      {"sql":
+       "SELECT \"id\", \"a\" FROM \"items\" WHERE FALSE ORDER BY \"id\" COLLATE BINARY LIMIT 10",
+       "session": "main",
+       "expect": {"rows": []}},
       {"sql": "ALTER TABLE \"items\" ADD COLUMN \"half\" BIGINT",
        "session": "main",
        "expect": "ok"},
@@ -2588,7 +2748,7 @@
      "id": "no-divisor.any",
      "about": "division by zero gives null, not an error"}]},
   "about":
-  "tools/StoreDialectCases.lean runs StoreDialect.fillPlanOf with the full dialect on the fill suite (Tribrach.FillSuite, the sets in fill.json). The setup creates the sets' shared old table without foreign keys. Each case inserts its row as plan does (a row core's old table refuses ends the case there); then adds the new column with no constraints (fills.addColumn), runs the fill as one fills.update with the expression spelled by the fills templates (a column is its quoted name, a negative literal is parenthesized, division by zero is fills.null), and reads the column back, which must be the expression's value; then adds the new column's checks in the new table's order, skipping those the app enforces (fills.setNotNull for not-null, else fills.addCheck with the name and expression the new table renders with): ok while the value passes, and the first it fails is refused with the code and constraint the dialect reports for it, ending the case."},
+  "tools/StoreDialectCases.lean runs StoreDialect.fillPlanOf with the full dialect on the fill suite (Tribrach.FillSuite, the sets in fill.json). The setup creates the sets' shared old table without foreign keys. Each case inserts its row as plan does (a row core's old table refuses ends the case there); then adds the new column with no constraints (fills.addColumn), runs the fill as one fills.update with the expression spelled by the fills templates (a column is its quoted name, a negative literal is parenthesized, division by zero is fills.null), and reads the column back, which must be the expression's value (before adding the column, with counts templates, it runs the count query, one row with rows 1 and failing 1 exactly when core's new table refuses the filled row, and the sample query, which shows the row's key and read columns exactly then; the failing condition is counts.isNull of the expression for a not-null check and counts.fails of the check on the expression otherwise, joined by counts.disj); then adds the new column's checks in the new table's order, skipping those the app enforces (fills.setNotNull for not-null, else fills.addCheck with the name and expression the new table renders with): ok while the value passes, and the first it fails is refused with the code and constraint the dialect reports for it, ending the case."},
  "dialects":
  [{"types":
    {"text": "TEXT",
@@ -2670,6 +2830,14 @@
      "on": "any",
      "lookup": false,
      "code": "X0002"}],
+   "counts":
+   {"sample":
+    "SELECT {columns} FROM {table} WHERE {failing} ORDER BY {order} LIMIT {n}",
+    "isNull": "{value} IS NULL",
+    "fails": "NOT COALESCE({check}, TRUE)",
+    "disj": " OR ",
+    "count":
+    "SELECT COUNT(*) AS rows, COUNT(CASE WHEN {failing} THEN 1 END) AS failing FROM {table}"},
    "checks":
    {"range": {"min": "{column} >= {min}", "max": "{column} <= {max}"},
     "pattern": {"names": ["slug", "hex16"], "expr": "{column} MATCHES {regex}"},
@@ -2757,6 +2925,14 @@
      "on": "any",
      "lookup": false,
      "code": "X0002"}],
+   "counts":
+   {"sample":
+    "SELECT {columns} FROM {table} WHERE {failing} ORDER BY {order} LIMIT {n}",
+    "isNull": "{value} IS NULL",
+    "fails": "NOT COALESCE({check}, TRUE)",
+    "disj": " OR ",
+    "count":
+    "SELECT COUNT(*) AS rows, COUNT(CASE WHEN {failing} THEN 1 END) AS failing FROM {table}"},
    "checks":
    {"range": {"min": "{column} >= {min}", "max": "{column} <= {max}"},
     "oneOf": "{column} IN ({values})"}},
@@ -2840,6 +3016,14 @@
      "on": "any",
      "lookup": false,
      "code": "X0002"}],
+   "counts":
+   {"sample":
+    "SELECT {columns} FROM {table} WHERE {failing} ORDER BY {order} LIMIT {n}",
+    "isNull": "{value} IS NULL",
+    "fails": "NOT COALESCE({check}, TRUE)",
+    "disj": " OR ",
+    "count":
+    "SELECT COUNT(*) AS rows, COUNT(CASE WHEN {failing} THEN 1 END) AS failing FROM {table}"},
    "checks":
    {"range": {"min": "{column} >= {min}", "max": "{column} <= {max}"},
     "pattern": {"names": ["slug", "hex16"], "expr": "{column} MATCHES {regex}"},

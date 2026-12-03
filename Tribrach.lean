@@ -19,6 +19,7 @@ import Tribrach.Table
 import Tribrach.Conform
 import Tribrach.FillSuite
 import Tribrach.FillPlan
+import Tribrach.Finding
 import Tribrach.StoreFacets
 import Tribrach.StorePlan
 import Tribrach.StoreDialect

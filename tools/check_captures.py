@@ -42,6 +42,8 @@ SCHEMAS = {
         "store-run.schema.json",
         "store-dialect.schema.json",
         "fill-cases.schema.json",
+        "findings.schema.json",
+        "finding-counts.schema.json",
         "readiness-spec.schema.json",
         "readiness.schema.json",
     )
@@ -74,6 +76,8 @@ STORE_PLAN = validator("store-plan.schema.json")
 STORE_RUN = validator("store-run.schema.json")
 STORE_DIALECT = validator("store-dialect.schema.json")
 FILL_CASES = validator("fill-cases.schema.json")
+FINDINGS = validator("findings.schema.json")
+FINDING_COUNTS = validator("finding-counts.schema.json")
 READINESS_SPEC = validator("readiness-spec.schema.json")
 READINESS = validator("readiness.schema.json")
 
@@ -226,6 +230,23 @@ def fill_cases_problems(doc):
     return errs
 
 
+def findings_problems(doc):
+    errs = [e.message for e in FINDINGS.iter_errors(doc)]
+    if errs:
+        return errs
+    from conformance import finding_verdict
+    ids = [f["id"] for f in doc["findings"]]
+    errs += [f"finding {i} appears twice" for i in sorted({i for i in ids if ids.count(i) > 1})]
+    for f in doc["findings"]:
+        for what in ("assumptions", "remedies"):
+            xs = [x["id"] for x in f[what]]
+            errs += [f"finding {f['id']}: {what[:-1]} {i} appears twice" for i in sorted({i for i in xs if xs.count(i) > 1})]
+        want = finding_verdict(f, None)
+        if f["verdict"] != want:
+            errs.append(f"finding {f['id']}: verdict {f['verdict']}, but the rule gives {want} with no count")
+    return errs
+
+
 def store_dialect_problems(doc):
     errs = [e.message for e in STORE_DIALECT.iter_errors(doc)]
     if errs:
@@ -346,6 +367,9 @@ def check_exports():
         *[(f"conformance/store-facets.json import {c['id']} report", evidence_problems, c["expect"]["report"])
           for c in json.loads((ROOT / "tests" / "conformance" / "store-facets.json").read_text())["imports"]
           if "report" in c["expect"]],
+        *[(f"conformance/store-facets.json import {c['id']} statement findings", findings_problems, c["expect"]["statementFindings"])
+          for c in json.loads((ROOT / "tests" / "conformance" / "store-facets.json").read_text())["imports"]
+          if "statementFindings" in c["expect"]],
         ("conformance/store-plan.json plan", store_plan_problems,
          json.loads((ROOT / "tests" / "conformance" / "store-plan.json").read_text())["plan"]),
         *[(f"conformance/store-plan.json run {c['id']}", schema_only(STORE_RUN), c["run"])
@@ -368,6 +392,12 @@ def check_exports():
           for c in json.loads((ROOT / "tests" / "conformance" / "readiness.json").read_text())["cases"] for r in c["reports"]],
         *[(f"conformance/readiness.json assessment {c['id']}", readiness_problems, c["expect"])
           for c in json.loads((ROOT / "tests" / "conformance" / "readiness.json").read_text())["cases"]],
+        ("conformance/findings.json findings", findings_problems,
+         json.loads((ROOT / "tests" / "conformance" / "findings.json").read_text())["findings"]),
+        ("conformance/findings.json counts", schema_only(FINDING_COUNTS),
+         json.loads((ROOT / "tests" / "conformance" / "findings.json").read_text())["counts"]),
+        ("parking-postgres/exported/parking.findings.json", findings_problems,
+         json.loads((ROOT / "examples" / "parking-postgres" / "exported" / "parking.findings.json").read_text())),
         ("conformance/fill.json", fill_cases_problems, json.loads((ROOT / "tests" / "conformance" / "fill.json").read_text())),
         ("parking-postgres/exported/parking.fills.json", fill_cases_problems,
          json.loads((ROOT / "examples" / "parking-postgres" / "exported" / "parking.fills.json").read_text())),
@@ -397,6 +427,8 @@ def main():
     failed |= check_goldens("store-runs", schema_only(STORE_RUN))
     failed |= check_goldens("store-dialects", store_dialect_problems)
     failed |= check_goldens("fill-cases", fill_cases_problems)
+    failed |= check_goldens("findings", findings_problems)
+    failed |= check_goldens("finding-counts", schema_only(FINDING_COUNTS))
     failed |= check_goldens("readiness-specs", readiness_spec_problems)
     failed |= check_goldens("readiness", readiness_problems)
     for path in sys.argv[1:]:

@@ -163,6 +163,13 @@
               "message": {
                 "type": "string",
                 "minLength": 1
+              },
+              "lineBase": {
+                "enum": [
+                  0,
+                  1
+                ],
+                "description": "The number the linter gives the first line; findings are read with lines counted from 1. Default 1."
               }
             },
             "description": "Dotted paths inside one finding."

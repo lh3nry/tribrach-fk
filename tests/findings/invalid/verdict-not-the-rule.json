@@ -1,0 +1,51 @@
+{
+  "format": "tribrach.findings.v1",
+  "about": "A minimal findings file.",
+  "findings": [
+    {
+      "id": "items.total",
+      "title": "Some items get no total",
+      "kind": "rows",
+      "location": {
+        "column": {
+          "table": "items",
+          "column": "total"
+        }
+      },
+      "level": "refuted",
+      "source": "Fill.search",
+      "without": "unknown",
+      "why": "b can be null.",
+      "remedies": [
+        {
+          "id": "default",
+          "about": "Use 0.",
+          "level": "checked",
+          "sql": [
+            "UPDATE items SET total = 0"
+          ]
+        }
+      ],
+      "assumptions": [],
+      "verdict": "safe"
+    },
+    {
+      "id": "m/002.sql:4:lock",
+      "title": "Index without CONCURRENTLY",
+      "kind": "statement",
+      "location": {
+        "statement": {
+          "file": "m/002.sql",
+          "line": 4
+        }
+      },
+      "level": "refuted",
+      "source": "a linter",
+      "without": "unknown",
+      "why": "Blocks writes.",
+      "remedies": [],
+      "assumptions": [],
+      "verdict": "needs-decision"
+    }
+  ]
+}

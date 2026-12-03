@@ -1,0 +1,244 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tribrach-dev/tribrach/schema/findings.schema.json",
+  "title": "Tribrach findings, version 1",
+  "description": "Findings about a schema change a DBA can act on (Tribrach.Finding). Static: counts from a database live in a tribrach.finding-counts.v1 file. Each finding's verdict here is the one it gets with no count.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "about",
+    "findings"
+  ],
+  "properties": {
+    "format": {
+      "const": "tribrach.findings.v1"
+    },
+    "about": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    }
+  },
+  "$defs": {
+    "level": {
+      "enum": [
+        "refuted",
+        "unknown",
+        "assumed",
+        "observed",
+        "tested",
+        "checked",
+        "proved"
+      ]
+    },
+    "verdict": {
+      "enum": [
+        "safe",
+        "blocked",
+        "needs-decision",
+        "unknown"
+      ]
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "kind",
+        "location",
+        "level",
+        "source",
+        "without",
+        "why",
+        "remedies",
+        "assumptions",
+        "verdict"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "rows",
+            "statement"
+          ],
+          "description": "rows: about stored rows, a count decides; statement: what a statement does when it runs."
+        },
+        "location": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "statement"
+              ],
+              "properties": {
+                "statement": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "file",
+                    "line"
+                  ],
+                  "properties": {
+                    "file": {
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "column"
+              ],
+              "properties": {
+                "column": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "table",
+                    "column"
+                  ],
+                  "properties": {
+                    "table": {
+                      "type": "string"
+                    },
+                    "column": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "level": {
+          "$ref": "#/$defs/level",
+          "description": "The evidence that the change is fine, under the assumptions."
+        },
+        "without": {
+          "$ref": "#/$defs/level",
+          "description": "The evidence once an assumption is rejected."
+        },
+        "source": {
+          "type": "string",
+          "description": "The Lean definition or tool the evidence comes from."
+        },
+        "why": {
+          "type": "string"
+        },
+        "example": {
+          "type": "object",
+          "description": "A row that shows the problem."
+        },
+        "queries": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "count",
+            "sample"
+          ],
+          "properties": {
+            "count": {
+              "type": "string",
+              "description": "Read-only; one row with rows and failing."
+            },
+            "sample": {
+              "type": "string",
+              "description": "Read-only; a few failing rows."
+            }
+          }
+        },
+        "remedies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "about",
+              "level"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "about": {
+                "type": "string"
+              },
+              "level": {
+                "$ref": "#/$defs/level"
+              },
+              "source": {
+                "type": "string"
+              },
+              "sql": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              }
+            }
+          }
+        },
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "statement",
+              "state"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "statement": {
+                "type": "string"
+              },
+              "state": {
+                "enum": [
+                  "unconfirmed",
+                  "confirmed",
+                  "rejected"
+                ]
+              }
+            }
+          }
+        },
+        "verdict": {
+          "$ref": "#/$defs/verdict"
+        }
+      }
+    }
+  }
+}

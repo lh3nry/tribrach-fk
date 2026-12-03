@@ -1,0 +1,17 @@
+{
+  "format": "tribrach.finding-counts.v1",
+  "database": "staging",
+  "server": "Example SQL 2.1",
+  "counts": [
+    {
+      "finding": "items.total",
+      "rows": 10,
+      "failing": 1,
+      "sample": [
+        {
+          "id": "r2"
+        }
+      ]
+    }
+  ]
+}
