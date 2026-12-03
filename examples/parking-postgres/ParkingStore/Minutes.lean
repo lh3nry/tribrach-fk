@@ -252,31 +252,52 @@ def overMax : Row := span t0 (t0 + 241 * 60)
 def notWhole : Row := span t0 (t0 + 899)
 def nearEnd : Row := span t0 (instantMax - 1)
 
-def minuteCases : List FillCase := [
-  { id := "model-15-minutes", about := "a session the model writes: 15 minutes", row := sample },
-  { id := "zero-length", about := "ends as it starts: 0 minutes, under the range", row := zeroLength },
-  { id := "negative", about := "ends 90 s before it starts: truncates to -1", row := negative },
-  { id := "over-240", about := "241 minutes, over the range (a manual extension)", row := overMax },
-  { id := "not-whole-minutes", about := "899 s truncates to 14: the column accepts it, though the model only writes 15-minute steps", row := notWhole },
-  { id := "no-expiry", about := "no expiry: the old table refuses it and the value is null", row := noExpiry },
-  { id := "ends-near-9999", about := "an expiry at the end of the instant range: far over 240 minutes", row := nearEnd }] ++
+/-- The rows each minutes fill is tried on. -/
+def minuteRows : List (String × String × Row) := [
+  ("model-15-minutes", "a session the model writes: 15 minutes", sample),
+  ("zero-length", "ends as it starts: 0 minutes", zeroLength),
+  ("negative", "ends 90 s before it starts: truncates to -1", negative),
+  ("over-240", "241 minutes (a manual extension)", overMax),
+  ("not-whole-minutes", "899 s truncates to 14: the column accepts it, though the model only writes 15-minute steps", notWhole),
+  ("no-expiry", "no expiry: the old table refuses it and the value is null", noExpiry),
+  ("ends-near-9999", "an expiry at the end of the instant range: far over 240 minutes", nearEnd)] ++
   (match searched.1 with
-   | some (r, _) => [{ id := "search-found", about := "the bounded search's first row", row := r }]
+   | some (r, _) => [("search-found", "the bounded search's first row", r)]
    | none => [])
+
+/-- Cases from rows and each row's declared expectation. A row with none
+declared gets one no fill can meet, so the build fails until it's added. -/
+def withExpect (rows : List (String × String × Row)) (es : List (String × Expect)) : List FillCase :=
+  rows.map fun (id, about, row) =>
+    { id, about, row, expect := ((es.find? (·.1 == id)).map (·.2)).getD (.refuses ["no expectation declared"]) }
+
+def range : Expect := .refuses ["sessions.minutes.range"]
 
 def fillSets : List FillSet := [
   { id := "minutes", about := "sessions.minutes = (expires_at - starts_at) / 60, required, 1 to 240"
-    old := v1, new := v2, fill, cases := minuteCases },
+    old := v1, new := v2, fill
+    cases := withExpect minuteRows [
+      ("model-15-minutes", .accepts), ("zero-length", range), ("negative", range), ("over-240", range),
+      ("not-whole-minutes", .accepts),
+      ("no-expiry", .refuses ["sessions.expires_at.notNull", "sessions.minutes.notNull"]),
+      ("ends-near-9999", range), ("search-found", range)] },
   { id := "minutes-clamped", about := "sessions.minutes = min(240, max(1, (expires_at - starts_at) / 60))"
-    old := v1, new := v2, fill := clamped, cases := minuteCases },
+    old := v1, new := v2, fill := clamped
+    cases := withExpect minuteRows [
+      ("model-15-minutes", .accepts), ("zero-length", .accepts), ("negative", .accepts), ("over-240", .accepts),
+      ("not-whole-minutes", .accepts),
+      ("no-expiry", .refuses ["sessions.expires_at.notNull", "sessions.minutes.notNull"]),
+      ("ends-near-9999", .accepts), ("search-found", .accepts)] },
   { id := "grace-until", about := "sessions.grace_until = expires_at + 300, a required instant"
     old := v1, new := v3, fill := grace
-    cases := [
-      { id := "model-15-minutes", about := "a session the model writes", row := sample },
-      { id := "ends-near-9999", about := "an expiry one second before the end of the instant range: 300 s later is past it", row := nearEnd }] ++
+    cases := withExpect ([
+      ("model-15-minutes", "a session the model writes", sample),
+      ("ends-near-9999", "an expiry one second before the end of the instant range: 300 s later is past it", nearEnd)] ++
       (match graceSearched.1 with
-       | some (r, _) => [{ id := "search-found", about := "the bounded search's first row", row := r }]
-       | none => []) }]
+       | some (r, _) => [("search-found", "the bounded search's first row", r)]
+       | none => [])) [
+      ("model-15-minutes", .accepts), ("ends-near-9999", .refuses ["sessions.grace_until.range"]),
+      ("search-found", .refuses ["sessions.grace_until.range"])] }]
 
 #guard fillSetsProblems fillSets == []
 

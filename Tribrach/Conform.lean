@@ -220,10 +220,27 @@ the same cases (insert into the old table, fill, add the new checks) and
 must agree; a change to the model, the tables or the expression shows up as
 a changed file. -/
 
+/-- What a case is for, declared by its author: the filled row is accepted,
+or refused for exactly these checks. It is checked against what the fill
+computes, so a case meant to fail can't quietly start passing when the
+file is regenerated. -/
+inductive Expect where
+  | accepts
+  | refuses (checks : List String)
+
+def Expect.toJson : Expect → Json
+  | .accepts => Json.mkObj [("accepts", Json.bool true)]
+  | .refuses cs => Json.mkObj [("refuses", Json.arr (cs.map Json.str).toArray)]
+
+def Expect.render : Expect → String
+  | .accepts => "accepts"
+  | .refuses cs => s!"refuses {cs}"
+
 structure FillCase where
   id : String
   about : String
   row : Row
+  expect : Expect
 
 /-- One fill, its tables and its cases. -/
 structure FillSet where
@@ -247,17 +264,26 @@ def FillSet.toJson (s : FillSet) : Json := Json.mkObj [
   ("id", Json.str s.id), ("about", Json.str s.about),
   ("old", Table.toJson s.old), ("new", Table.toJson s.new), ("fill", s.fill.toJson),
   ("cases", Json.arr (s.cases.map fun c => Json.mkObj [("id", Json.str c.id), ("about", Json.str c.about),
-    ("row", rowToJson c.row), ("outcome", s.outcome c.row)]).toArray)]
+    ("row", rowToJson c.row), ("expect", c.expect.toJson), ("outcome", s.outcome c.row)]).toArray)]
+
+/-- Does the fill do what the case declares? -/
+def FillSet.meets (s : FillSet) (c : FillCase) : Bool :=
+  let filled := s.fill.apply c.row
+  match c.expect with
+  | .accepts => valid s.new filled
+  | .refuses cs => failingIds s.new filled == cs
 
 /-- What makes a set unusable: repeated case ids, a fill column the new
-table doesn't have, or an expression reading a column the old table
-doesn't have. -/
+table doesn't have, an expression reading a column the old table doesn't
+have, or a case whose declared expectation the fill doesn't meet. -/
 def FillSet.problems (s : FillSet) : List String :=
   let ids := s.cases.map (·.id)
   (if ids.eraseDups.length != ids.length then [s!"{s.id}: case ids repeat"] else []) ++
   (if s.new.columns.any (·.name == s.fill.col) then [] else [s!"{s.id}: the new table has no column {s.fill.col}"]) ++
   (s.fill.expr.cols.filter (fun c => !s.old.columns.any (·.name == c))).map
-    (fun c => s!"{s.id}: the old table has no column {c}")
+    (fun c => s!"{s.id}: the old table has no column {c}") ++
+  (s.cases.filter (!s.meets ·)).map (fun c =>
+    s!"{s.id}/{c.id}: expected the new table {c.expect.render}, got fails {failingIds s.new (s.fill.apply c.row)}")
 
 def fillCasesFile (about : String) (source : Option String) (sets : List FillSet) : Json :=
   Json.mkObj ([("format", Json.str "tribrach.fill-cases.v1"), ("about", Json.str about)] ++

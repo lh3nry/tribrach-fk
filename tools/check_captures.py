@@ -201,6 +201,12 @@ def expr_cols(e):
     return [c for a in e.get("args", []) for c in expr_cols(a)]
 
 
+def expect_disagrees(expect, verdict):
+    if "accepts" in expect:
+        return not verdict["accepts"]
+    return verdict["accepts"] or verdict["fails"] != expect["refuses"]
+
+
 def fill_cases_problems(doc):
     errs = [e.message for e in FILL_CASES.iter_errors(doc)]
     if errs:
@@ -214,6 +220,9 @@ def fill_cases_problems(doc):
             errs.append(f"fill {f['id']}: the new table has no column {f['fill']['col']}")
         old_cols = [c["name"] for c in f["old"]["columns"]]
         errs += [f"fill {f['id']}: the old table has no column {c}" for c in expr_cols(f["fill"]["expr"]) if c not in old_cols]
+        for c in f["cases"]:
+            if expect_disagrees(c["expect"], c["outcome"]["new"]):
+                errs.append(f"fill {f['id']}: case {c['id']} expects {c['expect']} but the new table {'accepts' if c['outcome']['new']['accepts'] else 'fails ' + str(c['outcome']['new']['fails'])}")
     return errs
 
 

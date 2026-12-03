@@ -1111,7 +1111,10 @@ def main():
         fl = json.loads(path.read_text())
         for fs in fl["fills"]:
             for c in fs["cases"]:
-                failed |= report(f"fill: {path.name} {fs['id']} {c['id']}", fill_outcome(fs, c["row"], patterns), c["outcome"])
+                got = fill_outcome(fs, c["row"], patterns)
+                failed |= report(f"fill: {path.name} {fs['id']} {c['id']}", got, c["outcome"])
+                want = {"accepts": True, "fails": []} if "accepts" in c["expect"] else {"accepts": False, "fails": c["expect"]["refuses"]}
+                failed |= report(f"fill: {path.name} {fs['id']} {c['id']} meets its expectation", got["new"], want)
     rd = json.loads((CASES / "readiness.json").read_text())
     for c in rd["cases"]:
         failed |= report(f"readiness: {c['id']}", readiness(c["spec"], c["reports"]), c["expect"])

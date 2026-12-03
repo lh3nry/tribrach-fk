@@ -450,7 +450,7 @@ count in a real store is a query the store runs; the expression and checks
 are what a dialect renders it from (#75, #77). `tribrach.fill-cases.v1`
 (`fillCasesFile`, `schema/fill-cases.schema.json`) writes fills with named
 rows and their outcomes: old table's verdict, the value, the new table's
-verdict. `tests/conformance/fill.json` holds neutral cases; an example
+verdict. Each case declares what it's for (`Expect.accepts`, or `Expect.refuses` with the exact check ids), and `fillSetsProblems` fails the build when the computed outcome doesn't meet it, so a case meant to fail can't start passing by regenerating the file. `tests/conformance/fill.json` holds neutral cases; an example
 exports its own, so a change to the model, tables or expression shows up as
 a changed file, and a store can run the same rows.
 

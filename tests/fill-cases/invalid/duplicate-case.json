@@ -184,6 +184,9 @@
             }
           },
           "id": "ninety",
+          "expect": {
+            "accepts": true
+          },
           "about": "90 / 60 truncates to 1"
         },
         {
@@ -204,6 +207,9 @@
             }
           },
           "id": "ninety",
+          "expect": {
+            "accepts": true
+          },
           "about": "-90 / 60 truncates toward zero to -1, not -2"
         }
       ],

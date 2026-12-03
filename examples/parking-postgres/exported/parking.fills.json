@@ -297,6 +297,7 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": [], "accepts": true}},
      "id": "model-15-minutes",
+     "expect": {"accepts": true},
      "about": "a session the model writes: 15 minutes"},
     {"row":
      {"zone": "A1",
@@ -312,7 +313,8 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": ["sessions.minutes.range"], "accepts": false}},
      "id": "zero-length",
-     "about": "ends as it starts: 0 minutes, under the range"},
+     "expect": {"refuses": ["sessions.minutes.range"]},
+     "about": "ends as it starts: 0 minutes"},
     {"row":
      {"zone": "A1",
       "starts_at": 1767225600,
@@ -327,6 +329,7 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": ["sessions.minutes.range"], "accepts": false}},
      "id": "negative",
+     "expect": {"refuses": ["sessions.minutes.range"]},
      "about": "ends 90 s before it starts: truncates to -1"},
     {"row":
      {"zone": "A1",
@@ -342,7 +345,8 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": ["sessions.minutes.range"], "accepts": false}},
      "id": "over-240",
-     "about": "241 minutes, over the range (a manual extension)"},
+     "expect": {"refuses": ["sessions.minutes.range"]},
+     "about": "241 minutes (a manual extension)"},
     {"row":
      {"zone": "A1",
       "starts_at": 1767225600,
@@ -357,6 +361,7 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": [], "accepts": true}},
      "id": "not-whole-minutes",
+     "expect": {"accepts": true},
      "about":
      "899 s truncates to 14: the column accepts it, though the model only writes 15-minute steps"},
     {"row":
@@ -374,6 +379,8 @@
       {"fails": ["sessions.expires_at.notNull", "sessions.minutes.notNull"],
        "accepts": false}},
      "id": "no-expiry",
+     "expect":
+     {"refuses": ["sessions.expires_at.notNull", "sessions.minutes.notNull"]},
      "about": "no expiry: the old table refuses it and the value is null"},
     {"row":
      {"zone": "A1",
@@ -389,6 +396,7 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": ["sessions.minutes.range"], "accepts": false}},
      "id": "ends-near-9999",
+     "expect": {"refuses": ["sessions.minutes.range"]},
      "about":
      "an expiry at the end of the instant range: far over 240 minutes"},
     {"row":
@@ -405,6 +413,7 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": ["sessions.minutes.range"], "accepts": false}},
      "id": "search-found",
+     "expect": {"refuses": ["sessions.minutes.range"]},
      "about": "the bounded search's first row"}],
    "about":
    "sessions.minutes = (expires_at - starts_at) / 60, required, 1 to 240"},
@@ -710,6 +719,7 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": [], "accepts": true}},
      "id": "model-15-minutes",
+     "expect": {"accepts": true},
      "about": "a session the model writes: 15 minutes"},
     {"row":
      {"zone": "A1",
@@ -725,7 +735,8 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": [], "accepts": true}},
      "id": "zero-length",
-     "about": "ends as it starts: 0 minutes, under the range"},
+     "expect": {"accepts": true},
+     "about": "ends as it starts: 0 minutes"},
     {"row":
      {"zone": "A1",
       "starts_at": 1767225600,
@@ -740,6 +751,7 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": [], "accepts": true}},
      "id": "negative",
+     "expect": {"accepts": true},
      "about": "ends 90 s before it starts: truncates to -1"},
     {"row":
      {"zone": "A1",
@@ -755,7 +767,8 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": [], "accepts": true}},
      "id": "over-240",
-     "about": "241 minutes, over the range (a manual extension)"},
+     "expect": {"accepts": true},
+     "about": "241 minutes (a manual extension)"},
     {"row":
      {"zone": "A1",
       "starts_at": 1767225600,
@@ -770,6 +783,7 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": [], "accepts": true}},
      "id": "not-whole-minutes",
+     "expect": {"accepts": true},
      "about":
      "899 s truncates to 14: the column accepts it, though the model only writes 15-minute steps"},
     {"row":
@@ -787,6 +801,8 @@
       {"fails": ["sessions.expires_at.notNull", "sessions.minutes.notNull"],
        "accepts": false}},
      "id": "no-expiry",
+     "expect":
+     {"refuses": ["sessions.expires_at.notNull", "sessions.minutes.notNull"]},
      "about": "no expiry: the old table refuses it and the value is null"},
     {"row":
      {"zone": "A1",
@@ -802,6 +818,7 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": [], "accepts": true}},
      "id": "ends-near-9999",
+     "expect": {"accepts": true},
      "about":
      "an expiry at the end of the instant range: far over 240 minutes"},
     {"row":
@@ -818,6 +835,7 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": [], "accepts": true}},
      "id": "search-found",
+     "expect": {"accepts": true},
      "about": "the bounded search's first row"}],
    "about":
    "sessions.minutes = min(240, max(1, (expires_at - starts_at) / 60))"},
@@ -1113,6 +1131,7 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": [], "accepts": true}},
      "id": "model-15-minutes",
+     "expect": {"accepts": true},
      "about": "a session the model writes"},
     {"row":
      {"zone": "A1",
@@ -1128,6 +1147,7 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": ["sessions.grace_until.range"], "accepts": false}},
      "id": "ends-near-9999",
+     "expect": {"refuses": ["sessions.grace_until.range"]},
      "about":
      "an expiry one second before the end of the instant range: 300 s later is past it"},
     {"row":
@@ -1144,6 +1164,7 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": ["sessions.grace_until.range"], "accepts": false}},
      "id": "search-found",
+     "expect": {"refuses": ["sessions.grace_until.range"]},
      "about": "the bounded search's first row"}],
    "about": "sessions.grace_until = expires_at + 300, a required instant"}],
  "about":

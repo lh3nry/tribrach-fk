@@ -96,6 +96,7 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": [], "accepts": true}},
      "id": "in-range",
+     "expect": {"accepts": true},
      "about": "10 + 5 * 2 = 20"},
     {"row": {"id": "r2", "a": 10},
      "outcome":
@@ -103,6 +104,7 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": ["items.total.notNull"], "accepts": false}},
      "id": "b-missing",
+     "expect": {"refuses": ["items.total.notNull"]},
      "about": "b is null, so the total is null and the new column refuses it"},
     {"row": {"id": "r3", "b": 10, "a": 90},
      "outcome":
@@ -110,6 +112,7 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": ["items.total.range"], "accepts": false}},
      "id": "too-big",
+     "expect": {"refuses": ["items.total.range"]},
      "about": "90 + 10 * 2 = 110 is over the new range"},
     {"row": {"id": "r4", "b": 0, "a": -5},
      "outcome":
@@ -117,6 +120,7 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": ["items.total.range"], "accepts": false}},
      "id": "negative",
+     "expect": {"refuses": ["items.total.range"]},
      "about": "-5 + 0 is under the new range"},
     {"row": {"id": "r5", "b": 0, "a": 5000},
      "outcome":
@@ -125,6 +129,7 @@
       "new":
       {"fails": ["items.a.range", "items.total.range"], "accepts": false}},
      "id": "old-refuses",
+     "expect": {"refuses": ["items.a.range", "items.total.range"]},
      "about": "a = 5000 is already outside the old table's range"}],
    "about": "a required total = a + b * 2, between 0 and 100"},
   {"old":
@@ -220,6 +225,7 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": [], "accepts": true}},
      "id": "ninety",
+     "expect": {"accepts": true},
      "about": "90 / 60 truncates to 1"},
     {"row": {"id": "m2", "b": 0, "a": -90},
      "outcome":
@@ -227,6 +233,7 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": [], "accepts": true}},
      "id": "minus-ninety",
+     "expect": {"accepts": true},
      "about": "-90 / 60 truncates toward zero to -1, not -2"},
     {"row": {"id": "m3", "b": 0, "a": 59},
      "outcome":
@@ -234,6 +241,7 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": [], "accepts": true}},
      "id": "under-a-minute",
+     "expect": {"accepts": true},
      "about": "59 / 60 is 0"},
     {"row": {"id": "m4", "b": -1000, "a": 1000},
      "outcome":
@@ -241,6 +249,7 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": ["items.mins.range"], "accepts": false}},
      "id": "too-many",
+     "expect": {"refuses": ["items.mins.range"]},
      "about": "2000 / 60 = 33 is over the new range"},
     {"row": {"id": "m5", "a": 90},
      "outcome":
@@ -248,6 +257,7 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": [], "accepts": true}},
      "id": "b-missing",
+     "expect": {"accepts": true},
      "about": "b is null, so mins is null, which an optional column accepts"}],
    "about":
    "an optional mins = (a - b) / 60, between -10 and 10, truncating toward zero"},
@@ -351,6 +361,7 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": [], "accepts": true}},
      "id": "middle",
+     "expect": {"accepts": true},
      "about": "250 / 100 = 2"},
     {"row": {"id": "c2", "a": -1000},
      "outcome":
@@ -358,6 +369,7 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": [], "accepts": true}},
      "id": "low",
+     "expect": {"accepts": true},
      "about": "-1000 / 100 = -10, raised to 1"},
     {"row": {"id": "c3", "a": 1000},
      "outcome":
@@ -365,6 +377,7 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": [], "accepts": true}},
      "id": "high",
+     "expect": {"accepts": true},
      "about": "1000 / 100 = 10, lowered to 5"}],
    "about": "a required level = min(5, max(1, a / 100))"},
   {"old":
@@ -450,6 +463,7 @@
       "old": {"fails": [], "accepts": true},
       "new": {"fails": [], "accepts": true}},
      "id": "any",
+     "expect": {"accepts": true},
      "about": "division by zero gives null, not an error"}],
    "about": "an optional half = a / 0, which is null"}],
  "about":
