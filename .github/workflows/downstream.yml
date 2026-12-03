@@ -90,45 +90,70 @@ jobs:
           path: core
       - name: Pick the siblings' branches
         id: ref
+        env:
+          DATA_TOKEN: ${{ secrets.TRIBRACH_DATA_TOKEN }}
         run: |
+          # tribrach-data is private for now: this run reads it only with a
+          # read-only token in the TRIBRACH_DATA_TOKEN secret, and skips the
+          # job with a warning without one (forks never get the secret).
+          auth=()
+          if [ -n "$DATA_TOKEN" ]; then
+            auth=(-c "http.extraHeader=Authorization: Basic $(printf 'x-access-token:%s' "$DATA_TOKEN" | base64 -w0)")
+          fi
+          if ! git "${auth[@]}" ls-remote https://github.com/tribrach-dev/tribrach-data > /dev/null 2>&1; then
+            echo "::warning title=tribrach-data not checked::this run can't read tribrach-data (private, and no TRIBRACH_DATA_TOKEN secret here), so its downstream build was skipped"
+            echo "tribrach-data skipped: not readable from this run" >> "$GITHUB_STEP_SUMMARY"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "ok=true" >> "$GITHUB_OUTPUT"
           for repo in tribrach-data tribrach-go; do
-            if git ls-remote --exit-code --heads "https://github.com/tribrach-dev/$repo" "$BRANCH" > /dev/null; then
+            if git "${auth[@]}" ls-remote --exit-code --heads "https://github.com/tribrach-dev/$repo" "$BRANCH" > /dev/null; then
               echo "$repo=$BRANCH" >> "$GITHUB_OUTPUT"
             else
               echo "$repo=main" >> "$GITHUB_OUTPUT"
             fi
           done
       - uses: actions/checkout@v4
+        if: steps.ref.outputs.ok == 'true'
         with:
           repository: tribrach-dev/tribrach-data
+          token: ${{ secrets.TRIBRACH_DATA_TOKEN || github.token }}
           ref: ${{ steps.ref.outputs.tribrach-data }}
           path: data
       - uses: actions/checkout@v4
+        if: steps.ref.outputs.ok == 'true'
         with:
           repository: tribrach-dev/tribrach-go
           ref: ${{ steps.ref.outputs.tribrach-go }}
           path: go
       - name: Install elan
+        if: steps.ref.outputs.ok == 'true'
         run: |
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Point tribrach-data at this core
+        if: steps.ref.outputs.ok == 'true'
         run: |
           python3 core/tools/downstream.py data core data
           echo "tribrach-data @ ${{ steps.ref.outputs.tribrach-data }}, runner from tribrach-go @ ${{ steps.ref.outputs.tribrach-go }}, against core $CORE_SHA" >> "$GITHUB_STEP_SUMMARY"
       - name: Build, and the committed store files match this core
+        if: steps.ref.outputs.ok == 'true'
         working-directory: data
         run: |
           lake build
           lake exe stores
       - uses: actions/setup-go@v5
+        if: steps.ref.outputs.ok == 'true'
         with:
           go-version-file: go/store/postgres/go.mod
           cache-dependency-path: go/store/postgres/go.sum
       - name: Build tribrach-run
+        if: steps.ref.outputs.ok == 'true'
         working-directory: go/store/postgres
         run: go build -o "$RUNNER_TEMP/tribrach-run" ./cmd/tribrach-run
       - name: Run every PostgreSQL plan on PostgreSQL 17
+        if: steps.ref.outputs.ok == 'true'
         working-directory: data
         env:
           DATABASE_URL: postgres://postgres:tribrach@localhost:5432/postgres
