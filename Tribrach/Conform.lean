@@ -211,4 +211,39 @@ def Fill.search (old new : Table) (fl : Fill) (base : Row) : Option (Row × List
     else none
   (found, rows.length)
 
+/-! ## Evaluator cases
+
+Each constructor, `null` propagation, division by zero, and truncation
+toward zero on negatives (SQL's `-90 / 60` is `-1`; Lean's `Int` `/`
+would give `-2`). A store's rendering of `Expr` must agree with these. -/
+
+section
+private def r0 : Row := [("a", .int 7), ("b", .int (-90)), ("t", .text "x"), ("j", .json Json.null)]
+
+#guard (Expr.col "a").eval r0 == .int 7
+#guard (Expr.col "missing").eval r0 == .null
+#guard (Expr.col "t").eval r0 == .null
+#guard (Expr.col "j").eval r0 == .null
+#guard (Expr.lit (-3)).eval r0 == .int (-3)
+#guard (Expr.add (.col "a") (.lit 5)).eval r0 == .int 12
+#guard (Expr.sub (.col "a") (.col "b")).eval r0 == .int 97
+#guard (Expr.mul (.col "a") (.col "b")).eval r0 == .int (-630)
+#guard (Expr.div (.col "a") 2).eval r0 == .int 3
+#guard (Expr.div (.col "b") 60).eval r0 == .int (-1)
+#guard (Expr.div (.lit 90) 60).eval r0 == .int 1
+#guard (Expr.div (.col "a") 0).eval r0 == .null
+#guard (Expr.max (.col "a") (.col "b")).eval r0 == .int 7
+#guard (Expr.min (.col "a") (.col "b")).eval r0 == .int (-90)
+#guard (Expr.add (.col "a") (.col "missing")).eval r0 == .null
+#guard (Expr.max (.col "missing") (.lit 1)).eval r0 == .null
+#guard (Expr.div (.col "missing") 60).eval r0 == .null
+#guard (Expr.add (.col "a") (.mul (.col "b") (.col "a"))).cols == ["a", "b"]
+#guard (Expr.min (.lit 240) (.max (.lit 1) (.div (.col "a") 60))).render == "min(240, max(1, (a / 60)))"
+#guard (Expr.div (.col "a") 60).toJson ==
+  Json.mkObj [("op", "div"), ("args", Json.arr #[Json.mkObj [("col", "a")], Json.mkObj [("lit", 60)]])]
+#guard (({ col := "a", expr := .lit 1 } : Fill).apply r0).get "a" == .int 1
+#guard (({ col := "a", expr := .lit 1 } : Fill).apply r0).get "b" == .int (-90)
+#guard (({ col := "a", expr := .lit 1 } : Fill).apply r0).length == r0.length
+end
+
 end Tribrach.Table

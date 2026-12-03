@@ -48,6 +48,19 @@ def minutesSearch : Claim :=
       statement := "Bounded search finds no row the sessions table accepts whose filled minutes fails the new checks."
       level := .checked, source := "Tribrach.Table.Fill.search", scope := some s!"{n} rows from the read columns' boundary values" }
 
+def graceSearch : Claim :=
+  open Parking.Store.Minutes in
+  match graceSearched with
+  | (some (r, fs), n) =>
+    { subject := "grace_until backfill: table rows"
+      statement := s!"Bounded search finds a row the sessions table accepts with no acceptable grace_until = expires_at + 300: {renderRow r ["expires_at"]}; the filled row fails " ++
+        ", ".intercalate (fs.map (Check.id "sessions"))
+      level := .checked, source := "Tribrach.Table.Fill.search", scope := some s!"{n} rows from the read columns' boundary values" }
+  | (none, n) =>
+    { subject := "grace_until backfill: table rows"
+      statement := "Bounded search finds no row the sessions table accepts whose filled grace_until fails the new checks."
+      level := .checked, source := "Tribrach.Table.Fill.search", scope := some s!"{n} rows from the read columns' boundary values" }
+
 def report : Report where
   title := "Verification report: persisted parking sessions"
   sections := [
@@ -87,6 +100,8 @@ def report : Report where
         Claim.ofProof "Parking.Store.Minutes.minutes_conform_model" "Every session the model can store passes the new minutes column's checks (required, 1 to 240) once the backfill fills it with (expires_at - starts_at) / 60." "Parking.Store.Minutes.minutes_conform_model" Parking.Store.Minutes.minutes_conform_model,
         minutesSearch,
         Claim.ofProof "Parking.Store.Minutes.zeroLength_minutes" "A session that ends as it starts gets minutes = 0, which the new range check refuses." "Parking.Store.Minutes.zeroLength_minutes" Parking.Store.Minutes.zeroLength_minutes,
+        Claim.ofProof "Parking.Store.Minutes.clamped_conforms" "Clamping the value into range, min(240, max(1, (expires_at - starts_at) / 60)), passes the new checks for every row the sessions table accepts, model or not." "Parking.Store.Minutes.clamped_conforms" Parking.Store.Minutes.clamped_conforms,
+        graceSearch,
         { subject := "minutes backfill: stored rows", statement := "How many rows in a real database fail the new checks once filled: rows written outside the model, or before its rules held."
           level := .unknown, source := "a count query on the store (tribrach-data)" }] },
     { name := "Crash recovery: the naive design (Lean)"

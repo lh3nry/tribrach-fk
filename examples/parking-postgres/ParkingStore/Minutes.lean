@@ -23,6 +23,12 @@ does an acceptable value exist for every row?
   row is `checked` (`#guard`), since pattern checks don't reduce in the
   kernel.
 
+* `clamped_conforms`: clamping the value into range,
+  `min(240, max(1, …))`, conforms for every row the table accepts. That's
+  one of the options a DBA picks between, not a default.
+* A second fill, `grace_until = expires_at + 300`, where the search finds an
+  expiry near the end of 9999 with no acceptable value.
+
 So the proof covers rows written through the model, and a real database's
 rows outside it are an empirical question: a count of rows where the filled
 value fails the new checks. That count is what a DBA decides on (repair,
@@ -111,6 +117,97 @@ and the rows tried. -/
 def searched : Option (Row × List Check) × Nat := fill.search v1 v2 sample
 
 #guard searched.1.isSome
+
+/-! ## Cases the search doesn't reach
+
+A session that ends before it starts truncates toward zero, as SQL does;
+a row with no expiry is refused by the old table already, and would get no
+value. -/
+
+def negative : Row := setAll sample [("starts_at", .int 1767225600), ("expires_at", .int 1767225510)]
+def noExpiry : Row := sample.filter (·.1 != "expires_at")
+
+#guard fill.expr.eval negative == .int (-1)
+#guard v1.valid negative && !v2.valid (fill.apply negative)
+#guard fill.expr.eval noExpiry == .null
+#guard !v1.valid noExpiry
+#guard (v2.failing (fill.apply noExpiry)).map (Check.id "sessions") == ["sessions.expires_at.notNull", "sessions.minutes.notNull"]
+
+/-! ## The clamping option
+
+One answer a DBA can give for rows outside the model: clamp the value
+into range, `min(240, max(1, (expires_at - starts_at) / 60))`. That fill
+conforms for **every** row the table accepts, model or not. It changes
+what a stored row means (a zero-length session reads as one minute), so it
+is a decision, not a default. -/
+
+def clamped : Fill := { col := "minutes", expr := .min (.lit 240) (.max (.lit 1) fill.expr) }
+
+/-- The table's instant checks, at their place in its check list. -/
+theorem v1_instants : (v1.checks.drop 8).take 4 =
+    [.notNull "starts_at", .range "starts_at" (some instantMin) (some instantMax),
+     .notNull "expires_at", .range "expires_at" (some instantMin) (some instantMax)] := by rfl
+
+theorem mem_v1 {c : Check} (h : c ∈ (v1.checks.drop 8).take 4) : c ∈ v1.checks :=
+  List.mem_of_mem_drop (List.mem_of_mem_take h)
+
+theorem holds_of_valid {r : Row} (hv : valid v1 r = true) {c : Check} (h : c ∈ (v1.checks.drop 8).take 4) :
+    c.holdsOn (r.get c.col) = true :=
+  List.all_eq_true.mp hv c (mem_v1 h)
+
+theorem int_of_holds {v : Value} {c : String} {lo hi : Option Int}
+    (h1 : (Check.notNull c).holdsOn v = true) (h2 : (Check.range c lo hi).holdsOn v = true) : ∃ a, v = .int a := by
+  cases v with
+  | null => simp only [Check.holdsOn] at h1; exact absurd h1 (by decide)
+  | int i => exact ⟨i, rfl⟩
+  | _ => simp [Check.holdsOn] at h2
+
+/-- **Clamping conforms for every row the table accepts.** -/
+theorem clamped_conforms : Conforms v1 v2 clamped := by
+  apply conformsOn_of_column _ v1 v2 clamped minutesChecks v2_checks
+  · intro c hc
+    have := List.all_eq_true.mp v1_cols c hc
+    simpa [clamped] using this
+  · intro c hc; simp [minutesChecks] at hc; rcases hc with rfl | rfl <;> rfl
+  · intro r _ hv c hc
+    have hs : ∀ c ∈ [Check.notNull "starts_at", .range "starts_at" (some instantMin) (some instantMax),
+        .notNull "expires_at", .range "expires_at" (some instantMin) (some instantMax)],
+        c.holdsOn (r.get c.col) = true := fun c h => holds_of_valid hv (by rw [v1_instants]; exact h)
+    obtain ⟨a, ha⟩ := int_of_holds (hs (.notNull "starts_at") (by simp)) (hs (.range "starts_at" (some instantMin) (some instantMax)) (by simp))
+    obtain ⟨b, hb⟩ := int_of_holds (hs (.notNull "expires_at") (by simp)) (hs (.range "expires_at" (some instantMin) (some instantMax)) (by simp))
+    simp only [Check.col] at ha hb
+    have he : clamped.expr.eval r = .int (min 240 (max 1 ((b - a).tdiv 60))) := by
+      simp [clamped, fill, Expr.eval, Expr.eval.bin, ha, hb]
+    rw [he]
+    simp [minutesChecks] at hc
+    rcases hc with rfl | rfl
+    · rfl
+    · simp [Check.holdsOn]; omega
+
+#guard clamped.expr.eval zeroLength == .int 1
+#guard (clamped.search v1 v2 sample).1.isNone
+
+/-! ## A second fill: a grace period
+
+`sessions` gains a required instant `grace_until`, five minutes after
+expiry: `expires_at + 300`. The search finds that an expiry in the last
+five minutes of 9999 has no acceptable value; the model doesn't bound
+expiries that far out either, so this one isn't covered by a model proof. -/
+
+def sessionTy3 : Ty := match sessionTy with
+  | .obj fs => .obj (fs ++ [req "grace_until" (.str (pat := some .instant))])
+  | t => t
+
+def v3 : Table := sessionsOf sessionTy3
+
+def grace : Fill := { col := "grace_until", expr := .add (.col "expires_at") (.lit 300) }
+
+def graceSearched : Option (Row × List Check) × Nat := grace.search v1 v3 sample
+
+#guard v1.valid sample && v3.valid (grace.apply sample)
+#guard match graceSearched.1 with
+  | some (r, fs) => r.get "expires_at" == .int (instantMax - 1) && fs.map (Check.id "sessions") == ["sessions.grace_until.range"]
+  | none => false
 
 def renderRow (r : Row) (cols : List String) : String :=
   ", ".intercalate (cols.map fun c => match r.get c with

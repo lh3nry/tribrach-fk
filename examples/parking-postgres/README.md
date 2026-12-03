@@ -41,7 +41,11 @@ writes those sessions down and asks the same of the stored rows.
   promise it: nothing in it ties the expiry to the start, and
   `Fill.search` finds a row it accepts whose value is 0. How many such
   rows a real database holds is a count the store answers, so it stays
-  `unknown` here.
+  `unknown` here. Clamping into range (`clamped_conforms`) conforms for
+  every row the table accepts, and a second fill (`grace_until =
+  expires_at + 300`) shows the search finding an expiry near the end of
+  9999. `Tribrach.Conform` itself has `#guard` cases for every `Expr`
+  constructor, `null`, division by zero and truncation toward zero.
 - `ParkingStore/Recovery.lean`: paying and storing as separate steps,
   with a crash possible at every boundary and clients that retry. The
   naive design charges a retried request twice and can leave an
