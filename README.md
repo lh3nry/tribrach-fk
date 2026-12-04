@@ -73,7 +73,11 @@ builds. Good places to start:
   value passes the new checks (proved for rows the model writes, with
   exported fill cases that declare which rows must be refused);
 - `booking-race`: a race found by interleaving search, and the report built
-  from proofs, cards and searches.
+  from proofs, cards and searches;
+- `event-feed`: exact reproduction. The search finds the shortest
+  interleaving in which a feed's consumer skips an entry, tribrach-data
+  replays that schedule on PostgreSQL, and a locked counter fixes it; its
+  `REPRO.md` is the bug story, generated from the search.
 
 See [docs/architecture.md](docs/architecture.md) for the design and
 [docs/roadmap.md](docs/roadmap.md) for what's next.

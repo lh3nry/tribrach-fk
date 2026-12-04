@@ -592,10 +592,15 @@ over the shared state and the operation's local state (`Steps`). From every
 reachable state it starts two to `width` operations together and tries
 every interleaving, visiting each situation once. It reports a shortest
 trace that breaks an invariant, ends in a state no one-at-a-time order
-gives (not serialisable), or doesn't finish. A fix such as a conditional
-write is another `Steps`, so the same search shows it closes the race. A
-"no" is complete within the bound, and reported as checked, not proved.
-Example: `examples/booking-race`.
+gives (not serialisable), doesn't finish, or gets stuck with every running
+operation waiting (a deadlock). A step can wait (`Steps.waits`), as a
+statement waits for a row lock another transaction holds: the search
+doesn't run it until the state lets it, and waiting costs no steps. A fix
+such as a conditional write or a lock is another `Steps`, so the same
+search shows it closes the race. A "no" is complete within the bound, and
+reported as checked, not proved. Examples: `examples/booking-race`, and
+`examples/event-feed`, whose shortest trace tribrach-data replays on
+PostgreSQL step by step (its `REPRO.md` tells it as a bug story).
 
 `Setup.main` gives a ready-made command (`--write`, `--check`, `--json`),
 and `Setup.json` emits `tribrach.cards.v1`. The cards are checked over the
