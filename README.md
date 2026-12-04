@@ -24,6 +24,15 @@ each language or domain check that real code matches it.
 - It does **not** claim your Go or Swift is proved correct. It claims your code
   agrees with a proved model on everything we can generate and check, and that
   you'll hear about it when either side changes.
+- **Where the guarantee stops: proved on the model, checked on the code.**
+  The model is an executable oracle (`Tribrach.Oracle`). CI asks it for
+  fresh random cases on every run and replays them against the linked host
+  functions. Where an input domain is small, the vectors cover every input
+  (`Oracle.exhaustive`): a host that matches them agrees with the model on
+  that whole domain, so there the tests are as strong as the proof
+  (`examples/export-formats` proves its eight counter cases cover every
+  valid state). Outside the domain, or for code paths the link doesn't
+  cover, it is testing, not proof.
 
 ## What core has today
 
@@ -32,7 +41,7 @@ Everything below is in this repo, built by `lake build` and checked in CI.
 | Area | Modules | What it does |
 | --- | --- | --- |
 | Models and proofs | `Model`, `Relation`, `Interleave`, `Cards`, `Conflicts` | A model is a state, its rules and its operations; each operation is proved to keep the rules, and any sequence follows. Relational contracts allow refusals, failures and several outcomes; interleaving search finds races between steps; rule cards show each rule at work against seeded bugs; the conflict check finds rules no outcome can satisfy together. |
-| Links to code | `Link`, `Export`, `Package` | Lean definitions linked to host symbols, with stamps for drift. A project's exporter writes the manifest, replay vectors and dependency graph that instruments read, so instruments never read Lean. |
+| Links to code | `Link`, `Export`, `Package`, `Oracle` | Lean definitions linked to host symbols, with stamps for drift. A project's exporter writes the manifest, replay vectors and dependency graph that instruments read, so instruments never read Lean. The oracle generates fresh random or exhaustive vectors on demand. |
 | Contracts and change | `Contract`, `Impact`, `Version` | Stable contract ids and revisions; when one changes, every contract that relied on it gets a proved or derived verdict with a checked why tree. `Version` gives one change in both directions, with proofs that old and new readers and writers agree. |
 | Wire and schemas | `Schema`, `Pattern`, `Wire` | JSON types described once in Lean: the JSON Schema, the codecs, and pattern trees for strings all come from one description. |
 | Stores | `Table`, `TableSuite`, `Conform`, `FillSuite`, `StorePlan`, `StoreDialect`, `StorePlanGen`, `FillPlan`, `StoreFacets`, `Finding` | A reference store for tables made from the same types (checks, keys, foreign keys, delete rules, migrations); whether a backfill's computed value passes a new column's checks for every row, with a search for rows that have none; run plans a runner executes against a real store; dialects saying how a store spells and reports them; one plan generator for every SQL store, for table cases and for fills; facets of schema changes (locks, rewrites) and mappings from existing migration linters onto them; findings a DBA can act on, with a verdict computed from the evidence, the assumptions and a database's counts. |

@@ -14,6 +14,7 @@ import Tribrach.Evidence
 import Tribrach.Readiness
 import Tribrach.Impact
 import Tribrach.Export
+import Tribrach.Oracle
 import Tribrach.Schema
 import Tribrach.Wire
 import Tribrach.Version

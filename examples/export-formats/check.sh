@@ -10,7 +10,7 @@ set -e
 python3 - <<'PY'
 import json, subprocess, sys
 stale = []
-for name in ("counter.manifest.json", "counter.vectors.json", "tribrach.graph.json"):
+for name in ("counter.manifest.json", "counter.vectors.json", "counter.all.vectors.json", "tribrach.graph.json"):
     path = "exported/" + name
     committed = json.loads(subprocess.run(["git", "show", "HEAD:examples/export-formats/" + path],
                                           capture_output=True, text=True, check=True).stdout)

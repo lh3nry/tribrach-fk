@@ -119,6 +119,13 @@ formats the same way by passing `tests/conformance` (see its README);
   with a start state, operations as `{"op": name, ...}` objects, and the state
   after every step. `Model.trace` produces them and `Model.trace_preserves`
   proves every expected state keeps the model's rules.
+  `Tribrach.Oracle` makes more on demand: `random` draws cases from a seed
+  (CI passes its run id, so every run asks new questions and a failure
+  replays with its seed) and `exhaustive` gives one case per state and
+  operation of a small domain. `exhaustive_covers` and `exhaustive_trace`
+  prove that a host matching every exhaustive case computes the model's
+  step on the whole domain; when the domain holds every valid state, the
+  tests are as strong as the proof there.
 - **Annotations:** `//tribrach:link <LeanName>`, `//tribrach:pure`,
   `//tribrach:stamp <hex>`; one grammar for every language with `//` line
   comments, and no space after the `//`, like `//go:` directives.
