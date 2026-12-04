@@ -19,6 +19,20 @@ def report : Report where
     { name := "Rules", claims := ofCards setup },
     { name := "Running at the same time", claims := ofRaces setup concurrency }]
 
+/-- The report before a pull request that adds the sequence design: only
+the locked counter is searched. `pr/comment.md` is what the PR check posts
+on that pull request. -/
+def baseReport : Report :=
+  { report with sections := report.sections.map fun s =>
+      if s.name == "Running at the same time" then
+        { s with claims := ofRaces setup { concurrency with variants := [lockedCounter] } }
+      else s }
+
 end Feed
 
-def main (args : List String) : IO UInt32 := Feed.report.main args
+/-- `lake exe report` as usual; `--base-json` prints the report from before
+the sequence design. -/
+def main (args : List String) : IO UInt32 :=
+  match args with
+  | ["--base-json"] => do IO.println Feed.baseReport.toJson.pretty; return 0
+  | _ => Feed.report.main args

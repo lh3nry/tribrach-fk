@@ -176,6 +176,9 @@ structure Claim where
   contract : Option String := none
   revision : Option Nat := none
   stamp : Option String := none
+  /-- For a refutation: what fixes it, in plain words, such as the design
+  that closes a race. A pull request comment shows it as "what to do". -/
+  fix : Option String := none
 
 /-- A `proved` claim. It takes the proof itself, so it can't be made
 without one. -/
@@ -269,7 +272,8 @@ def Report.render (r : Report) : String :=
         s!"| {c.level.name.toUpper} | {cell c.statement} | {cell c.source}{(c.scope.map (fun s => s!" ({cell s})")).getD ""} |") ++
       [""] ++
       (sec.claims.filter (!·.trace.isEmpty)).flatMap (fun c =>
-        [s!"**{c.statement}**: counterexample", ""] ++ c.trace.map (fun l => s!"1. {l}") ++ [""])) ++
+        [s!"**{c.statement}**: counterexample", ""] ++ c.trace.map (fun l => s!"1. {l}") ++ [""] ++
+        (c.fix.map (fun f => [s!"Fix: {f}", ""])).getD [])) ++
     ["Levels, weakest to strongest: refuted, unknown, assumed, observed, tested, checked (every case within a stated scope), proved (a Lean theorem).", ""] ++
     (match r.provenance with
      | none => []
@@ -283,7 +287,8 @@ def Claim.toJson (c : Claim) : Json :=
     (if c.trace.isEmpty then [] else [("trace", Json.arr (c.trace.map Json.str).toArray)]) ++
     (c.contract.map (fun s => [("contract", Json.str s)])).getD [] ++
     (c.revision.map (fun n => [("revision", (n : Json))])).getD [] ++
-    (c.stamp.map (fun s => [("stamp", Json.str s)])).getD [])
+    (c.stamp.map (fun s => [("stamp", Json.str s)])).getD [] ++
+    (c.fix.map (fun s => [("fix", Json.str s)])).getD [])
 
 def Provenance.toJson (p : Provenance) : Json :=
   Json.mkObj ((p.commit.map (fun s => [("commit", Json.str s)])).getD [] ++
@@ -323,7 +328,7 @@ def Claim.fromJson? (j : Json) : Except String Claim := do
     | .error _ => []
   return { subject := ← str "subject", statement := ← str "statement", level, source := ← str "source"
            scope := opt "scope", trace, contract := opt "contract"
-           revision := (j.getObjValAs? Nat "revision").toOption, stamp := opt "stamp" }
+           revision := (j.getObjValAs? Nat "revision").toOption, stamp := opt "stamp", fix := opt "fix" }
 
 /-- Read a `tribrach.evidence.v1` document. Provenance isn't read back:
 a diff compares claims. -/
@@ -344,7 +349,8 @@ Claims are matched by `Claim.key`. -/
 inductive Change where
   /-- Weaker than in the base (by `Level.rank`), but not refuted. -/
   | weaker
-  /-- Refuted now, and not in the base. -/
+  /-- Refuted now, and not refuted in the base (or not in it at all: a new
+  claim that is refuted is `refuted` and `added`). -/
   | refuted
   | stronger
   /-- The contract's revision or stamp changed. -/
@@ -415,7 +421,9 @@ def diff (base head : Report) : List Entry :=
       | some (hk, h) => some ⟨hk, some k, some b, some h, levelChange b h ++ [.keyed]⟩
       | none => some ⟨k, none, some b, none, [.removed]⟩) ++
   (hs.filterMap fun (k, h) =>
-    if (lookup k bs).isNone && !(rk.any (·.2 == k)) then some ⟨k, none, none, some h, [.added]⟩ else none)
+    if (lookup k bs).isNone && !(rk.any (·.2 == k)) then
+      some ⟨k, none, none, some h, (if h.level == .refuted then [.refuted] else []) ++ [.added]⟩
+    else none)
 
 theorem classify_weaker (b h : Claim) (hw : h.level.rank < b.level.rank) :
     .weaker ∈ classify b h ∨ .refuted ∈ classify b h := by
@@ -567,17 +575,90 @@ def renderDiff (base head : Report) (rules : List OwnerRule := []) : String :=
      if a.isEmpty then [] else [s!"Approval asked from: {", ".intercalate a}.", ""])
   "\n".intercalate lines
 
+/-! ## The pull request comment
+
+`report diff --comment` writes what a reviewer reads on a pull request: for
+each change an owner should approve, which rule it is in plain words, what
+changed, the shortest failing case when the evidence has one, and what to
+do. Proof and definition names stay out of it; the JSON diff has them. -/
+
+/-- What a reviewer can do about one change, in plain words. -/
+def Change.advice : Change → String
+  | .refuted => "Fix the code so this case passes. If the rule itself changed on purpose, change the rule and ask its owners to approve."
+  | .weaker => "Bring the evidence back (re-run the check or restore the proof), or ask the rule's owners to approve the weaker evidence."
+  | .removed => "Put the claim back, or ask the rule's owners to approve dropping it."
+  | .revised => "The rule's definition changed. Its owners should confirm the new version still means what they expect."
+  | .keyed | .added | .stronger => ""
+
+/-- Where evidence comes from, without Lean names: a proof is "a proof". -/
+def plainSource (c : Claim) : String :=
+  let src := if c.source.startsWith "theorem" then "a machine-checked proof" else c.source
+  match c.scope with
+  | some sc => s!"{src} ({sc})"
+  | none => src
+
+/-- One change as a sentence: "was checked, now refuted". -/
+def Entry.what (e : Entry) : String :=
+  match e.base, e.head with
+  | some b, some h =>
+    let lvl := if b.level != h.level then s!"was {b.level.name}, now {h.level.name}" else s!"still {h.level.name}"
+    let rev := match b.revision, h.revision with
+      | some x, some y => if x != y then s!"; the rule is now revision {y} (was {x})" else if b.stamp != h.stamp then "; the rule's definition changed" else ""
+      | _, _ => ""
+    lvl ++ rev
+  | some b, none => s!"removed (was {b.level.name})"
+  | none, some h => s!"new, {h.level.name}"
+  | none, none => ""
+
+/-- The marker a host uses to find and update its earlier comment. -/
+def commentMarker : String := "<!-- tribrach-evidence-check -->"
+
+def renderComment (base head : Report) (rules : List OwnerRule := []) : String :=
+  let es := diff base head
+  let attention := es.filter (·.changes.any Change.needsOwner)
+  let other := es.filter (fun e => !e.changes.any Change.needsOwner)
+  let claim (e : Entry) := (e.head <|> e.base)
+  let block (e : Entry) : List String :=
+    let c := claim e
+    let st := (c.map (·.statement)).getD e.key
+    let owners := ownersOf rules e.contract
+    let worst := (Change.all.find? e.changes.contains).getD .weaker
+    [s!"### {st}", "", s!"**What changed:** {e.what}."] ++
+    ((e.head.map fun h => [s!"**Evidence:** {plainSource h}."]).getD []) ++
+    (match e.head with
+     | some h => if h.trace.isEmpty then [] else
+        ["", "**Shortest failing case:**", ""] ++
+        ((List.range h.trace.length).zip h.trace).map (fun (i, l) => s!"{i + 1}. {l}")
+     | none => []) ++
+    ["", s!"**What to do:** {((e.head.bind (·.fix)).filter (fun _ => worst == .refuted)).getD worst.advice}"] ++
+    (if owners.isEmpty then [] else [s!"Approval needed from: {", ".intercalate owners}."]) ++ [""]
+  let lines := [commentMarker, "## Tribrach evidence check", "",
+    s!"Overall evidence: **{base.level.name}** on the base, **{head.level.name}** here."  , ""] ++
+    (if attention.isEmpty then
+      ["No rule lost evidence. Nothing here needs an owner's approval.", ""]
+     else
+      [s!"{attention.length} rule(s) need a look:", ""] ++ attention.flatMap block) ++
+    (if other.isEmpty then [] else
+      ["Also changed, no approval needed:", ""] ++
+      other.map (fun e => s!"- {((claim e).map (·.statement)).getD e.key}: {e.what}" ++
+        (if e.changes.contains .keyed then " (now tied to a contract id)" else "")) ++ [""]) ++
+    (let a := approvals rules es
+     if a.isEmpty then [] else [s!"Approval asked from: {", ".intercalate a}.", ""])
+  "\n".intercalate lines
+
 def readReport (path : String) : IO Report := do
   let j ← IO.ofExcept (Json.parse (← IO.FS.readFile path))
   match Report.fromJson? j with
   | .ok r => pure r
   | .error e => throw (IO.userError s!"TR0602 {path} isn't a tribrach.evidence.v1 report: {e}; Lean: Tribrach.Evidence.Report.fromJson?; fix: write it with `lake exe report --json`")
 
-/-- `diff BASE.json HEAD.json [--json] [--fail-on weaker,refuted,…] [--owners OWNERS.json]`:
+/-- `diff BASE.json HEAD.json [--json | --comment] [--fail-on weaker,refuted,…] [--owners OWNERS.json]`:
 what changed between two reports, and with an owners file, whose approval
 each change asks for. Exits 1 when an entry has a change named in
 `--fail-on`, so CI decides what blocks. -/
 def diffMain (args : List String) : IO UInt32 := do
+  let comment := args.contains "--comment"
+  let args := args.filter (· != "--comment")
   let rec parse : List String → List String × Bool × List String × Option String
     | "--json" :: rest => let (p, _, f, o) := parse rest; (p, true, f, o)
     | "--fail-on" :: cs :: rest => let (p, j, f, o) := parse rest; (p, j, cs.splitOn "," ++ f, o)
@@ -588,13 +669,15 @@ def diffMain (args : List String) : IO UInt32 := do
   let some on := failOn.mapM Change.ofName?
     | IO.eprintln s!"TR0603 --fail-on takes {", ".intercalate (Change.all.map (·.name))}"; return 2
   let [b, h] := paths
-    | IO.eprintln "usage: report diff BASE.json HEAD.json [--json] [--fail-on weaker,refuted] [--owners OWNERS.json]"; return 2
+    | IO.eprintln "usage: report diff BASE.json HEAD.json [--json | --comment] [--fail-on weaker,refuted] [--owners OWNERS.json]"; return 2
   let base ← readReport b
   let head ← readReport h
   let rules ← match ownersPath with
     | some p => readOwners p
     | none => pure []
-  if json then IO.println (diffJson base head rules).pretty else IO.print (renderDiff base head rules)
+  if json then IO.println (diffJson base head rules).pretty
+  else if comment then IO.print (renderComment base head rules)
+  else IO.print (renderDiff base head rules)
   let bad := failing (diff base head) on
   if bad.isEmpty then return 0
   IO.eprintln s!"{bad.length} claim(s) changed in a way --fail-on names: {", ".intercalate bad}"
@@ -695,7 +778,8 @@ def ofRaces (S : Cards.Setup m) (C : Cards.Concurrency m) : List Claim :=
         scope := some s!"{r.starts} start states, {C.width} operations at once"
         trace := s!"start from {S.showState x.start}" ::
           x.trace.map (fun (k, l) => s!"{(names[k]?).getD "?"} ({k + 1}): {l}") ++
-          [s!"ends in {S.showState x.final}: {x.kind.text}"] }
+          [s!"ends in {S.showState x.final}: {x.kind.text}"]
+        fix := v.fix }
     match v.contract with
     | some k => c.about k
     | none => c

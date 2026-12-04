@@ -733,7 +733,7 @@ def evidence_diff(base, head, rules=None):
             entries.append({"key": k, "changes": classify(b, h), "base": brief(b), "head": brief(h)})
     for k, h in hs:
         if find(k, bs) is None and k not in rk.values():
-            entries.append({"key": k, "changes": ["added"], "head": brief(h)})
+            entries.append({"key": k, "changes": (["refuted"] if h["level"] == "refuted" else []) + ["added"], "head": brief(h)})
     out = {"format": "tribrach.evidence-diff.v1",
            "base": {"title": base["title"], "level": evidence_expect(base)["level"]},
            "head": {"title": head["title"], "level": evidence_expect(head)["level"]},

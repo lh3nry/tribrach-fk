@@ -29,6 +29,12 @@ lake exe report           # the verification report (REPORT.md); --json for trib
 lake exe repro            # the bug story (REPRO.md)
 ```
 
+[pr/comment.md](pr/comment.md) is what the evidence check
+(`.github/workflows/evidence-check.yml`) posts on a pull request that adds
+the sequence design to a project that had only the locked counter: the
+rule, the shortest failing case, and the fix (`Steps.fix`). `check.sh`
+checks the check fails there and the comment is the committed one.
+
 `check.sh` fails if a page is out of date, if the sequence design stops
 showing the race, or if the locked counter starts showing one. `Feed.lean`
 also checks a counter whose lock is never released: the search reports it

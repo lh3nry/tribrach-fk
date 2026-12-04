@@ -66,6 +66,9 @@ structure Steps (m : Model) where
   claim then carries the contract's id, revision and stamp
   (`Evidence.ofRaces`). -/
   contract : Option Contract := none
+  /-- For a way of running that races: what fixes it, in plain words (the
+  design that closes the race). Its refuted claim carries it. -/
+  fix : Option String := none
 
 /-- What an interleaving search covers and checks. -/
 structure Concurrency (m : Model) where
