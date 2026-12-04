@@ -21,9 +21,9 @@
       }
     ]
   },
-  "reason": "the app's state breaks the unique-id rule",
+  "reason": "the app's state breaks \"the unique-id rule\"",
   "evidence": [
-    "the app's state breaks the unique-id rule"
+    "the app's state breaks \"the unique-id rule\""
   ],
   "group": "code-bug-1f3a",
   "source": {

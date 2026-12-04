@@ -59,4 +59,21 @@ def subject : Triage.Subject model where
   encodeState := encodeItems
   decodeOp := decodeOp
 
+
+/-! A report that breaks two rules lists both, each quoted, so a reader can
+match them by name. The to-do model has one rule, so this adds a second
+("at most two items") for the check. -/
+
+def twoRules (s : List Item) : List String :=
+  brokenRules s ++ (if s.length ≤ 2 then [] else ["at most two items"])
+
+def twoRuleSubject : Triage.Subject model :=
+  { subject with
+    broken := twoRules
+    sound := fun s h => subject.sound s (List.append_eq_nil_iff.mp h).1 }
+
+#guard (Triage.classify twoRuleSubject (Json.parse
+    "{\"format\": \"tribrach.report.v1\", \"id\": \"two\", \"model\": \"todo.v1\", \"start\": [], \"ops\": [], \"observed\": [{\"id\": 1, \"done\": false}, {\"id\": 1, \"done\": false}, {\"id\": 2, \"done\": false}]}" |>.toOption.get!)).2 ==
+  "the app's state breaks \"the unique-id rule\"; the app's state breaks \"at most two items\""
+
 end Todo

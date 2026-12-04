@@ -210,7 +210,8 @@ def judge {m : Model} (sub : Subject m) (r : Report m) : Verdict × String :=
   let ops := r.knownOps
   let model := m.run ops r.start
   match sub.broken r.observed with
-  | rule :: _ => (.codeBug, s!"the app's state breaks {rule}")
+  -- Every broken rule, each quoted, so a reader can match them by name.
+  | rules@(_ :: _) => (.codeBug, "; ".intercalate (rules.map fun r => s!"the app's state breaks \"{r}\""))
   | [] =>
     if !sub.equal model r.observed then
       (.codeBug, s!"the app's state differs from the model after {ops.length} operations")
@@ -374,8 +375,9 @@ def result {m : Model} (sub : Subject m) (j : Json) (same : Nat := 0)
       ("signals", Json.arr (sig.map (fun g =>
         Json.mkObj [("name", Json.str g.name), ("count", toJson g.count)])).toArray)]),
     ("reason", Json.str why),
-    -- A model gap lists each missing piece; other verdicts have one reason.
-    ("evidence", toJson (if v == .modelGap then why.splitOn "; " else [why])),
+    -- A model gap lists each missing piece and a code bug each broken rule;
+    -- other verdicts have one reason.
+    ("evidence", toJson (if v == .modelGap || v == .codeBug then why.splitOn "; " else [why])),
     ("group", Json.str (groupKey v j))] ++ source ++
     (race.map fun a => [("atOnce", Json.mkObj ([("variant", Json.str a.variant),
       ("problem", Json.str a.problem), ("trace", toJson a.trace)] ++
