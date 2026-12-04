@@ -117,15 +117,18 @@ lake env lean --run tools/TableCases.lean   # one of the conformance checks
 `max`, with each operation proved and any sequence of operations proved for free
 by `Tribrach.Model.run_preserves`.
 
-## On pull requests
+## On pull requests and issues
 
-`.github/workflows/evidence-check.yml` is a reusable workflow that builds a
-project's evidence report on a pull request and on its base, and compares
-them. It writes the job summary and keeps one comment on the pull request:
-each rule that lost evidence, in plain words, with the shortest failing case
-and what to do, and whose approval it needs if the project has an owners
-file. It fails on weaker or refuted evidence by default. It uses only
-GitHub's own actions and the `gh` CLI, and needs no app or service:
+Two actions in `actions/` meet a project where its work arrives. Both are
+shell steps plus the `gh` CLI that runners ship with, and need no app or
+service.
+
+**Pull requests** (`actions/pr-check`): builds the project's evidence report
+on the pull request and on its base, and compares them. It writes the job
+summary, an annotation per changed claim, and one comment it keeps up to
+date: each rule that lost evidence, in plain words, with the shortest
+failing case and what to do, and whose approval it needs if the project has
+an owners file. It fails on weaker or refuted evidence by default.
 
 ```yaml
 on: pull_request
@@ -133,15 +136,53 @@ permissions:
   contents: read
   pull-requests: write
 jobs:
-  evidence:
-    uses: tribrach-dev/tribrach/.github/workflows/evidence-check.yml@<commit>
-    with:
-      project: path/to/lean/project   # has a `report` executable
-      owners: OWNERS.json             # optional
+  tribrach:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: tribrach-dev/tribrach/actions/pr-check@<commit>
+        with:
+          project: path/to/lean/project   # has a `report` executable
+          owners: OWNERS.json             # optional
 ```
 
-Core runs it on `examples/booking-race`. `examples/event-feed/pr/comment.md`
-is the comment it posts on a pull request that adds a racing design.
+**Issues** (`actions/issue-triage`): reads the report an app attached to an
+issue (a fenced `tribrach-report` block), replays it against the model, and
+keeps one digest comment: the outcome (bug, intended, not covered, need
+info) with its counted confidence, and for a bug the replay as a ready-made
+test case. It labels the issue `triage:<outcome>`, `triage:<verdict>` and
+`group:<trace>`, and links earlier issues with the same trace. The issue
+body is untrusted: it is parsed as JSON and never run.
+
+```yaml
+on:
+  issues:
+    types: [opened, edited]
+permissions:
+  contents: read
+  issues: write
+jobs:
+  triage:
+    if: contains(github.event.issue.labels.*.name, 'feedback')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: tribrach-dev/tribrach/actions/issue-triage@<commit>
+        with:
+          project: path/to/lean/project   # has a `triage` executable
+```
+
+Core runs the PR check on `examples/booking-race` and issue triage on its
+own issues labelled `demo:triage` (the to-do model in
+`examples/feedback-triage`). `actions/test.sh` runs both actions' scripts on
+fixtures in CI, with a bug, a malformed report, an issue with no report, and
+weaker and revised claims. `examples/event-feed/pr/comment.md` is the
+comment the PR check posts on a pull request that adds a racing design.
+
+The reusable workflow `.github/workflows/evidence-check.yml` does the same
+PR check for projects that already call it.
 
 ## Licence
 

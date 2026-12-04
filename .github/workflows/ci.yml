@@ -71,6 +71,8 @@ jobs:
               echo "::endgroup::"
             fi
           done
+      - name: The PR check and issue triage actions on fixtures
+        run: sh actions/test.sh
       - name: Live oracle vectors (a new seed every run) follow the vectors format
         run: |
           cd examples/export-formats

@@ -1,0 +1,27 @@
+# Core runs issue triage (actions/issue-triage) on its own issues labelled
+# `demo:triage`, against the to-do model in examples/feedback-triage, so the
+# action is tested where it is used. Real issues are never triaged.
+name: Issue triage demo
+
+on:
+  issues:
+    types: [opened, edited, labeled]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: triage-issue-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  triage:
+    if: contains(github.event.issue.labels.*.name, 'demo:triage')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./actions/issue-triage
+        with:
+          project: examples/feedback-triage
+          rules-url: https://github.com/tribrach-dev/tribrach/blob/main/examples/feedback-triage/RULES.md

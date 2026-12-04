@@ -1,5 +1,5 @@
-# Core runs its own evidence check on the booking-race example, as any
-# project would call it.
+# Core runs its own PR check on the booking-race example, as any project
+# would call it (actions/pr-check).
 name: Evidence
 
 on:
@@ -11,7 +11,21 @@ permissions:
 
 jobs:
   booking-race:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./actions/pr-check
+        with:
+          project: examples/booking-race
+          owners: tests/owners/valid/layered.json
+
+  # The reusable workflow, kept for projects that already call it. It only
+  # writes its summary here, so the two don't edit one comment.
+  booking-race-workflow:
     uses: ./.github/workflows/evidence-check.yml
     with:
       project: examples/booking-race
       owners: tests/owners/valid/layered.json
+      comment: false

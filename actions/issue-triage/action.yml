@@ -1,0 +1,120 @@
+# Tribrach issue triage: replay the report attached to an issue against the
+# model, and keep one digest comment and its labels up to date.
+#
+# The report is a fenced ```tribrach-report block in the issue body (an issue
+# form can ask for it). The digest leads with the outcome (bug, intended,
+# not covered, need info) and its counted confidence; a bug carries its
+# replay as a ready-made test case.
+#
+#   on:
+#     issues:
+#       types: [opened, edited]
+#   permissions:
+#     contents: read
+#     issues: write
+#   jobs:
+#     triage:
+#       if: contains(github.event.issue.labels.*.name, 'feedback')
+#       runs-on: ubuntu-latest
+#       steps:
+#         - uses: actions/checkout@v4
+#         - uses: tribrach-dev/tribrach/actions/issue-triage@<commit>
+#           with:
+#             project: path/to/lean/project   # has a `triage` executable
+#
+# Safety: the issue body is untrusted. It is only read from the event file
+# and parsed by issue.py; it is never put into a shell command, and no code
+# from the issue author is checked out or run (`issues` events run the
+# default branch). Only shell steps and the `gh` CLI.
+name: Tribrach issue triage
+description: Replay the report attached to an issue against the Tribrach model, and post a digest with labels.
+branding:
+  icon: search
+  color: blue
+
+inputs:
+  project:
+    description: The Lake project (relative to the repository root) with a `triage` executable.
+    default: "."
+  model:
+    description: The model id to assume when a report doesn't name one. Optional.
+    default: ""
+  rules-url:
+    description: A link to the rules in plain words, shown when the app followed them. Optional.
+    default: ""
+  labels:
+    description: Add triage:<outcome>, triage:<verdict> and group:<trace> labels ("true" or "false").
+    default: "true"
+  token:
+    description: Token for the comment and labels.
+    default: ${{ github.token }}
+
+outputs:
+  outcome:
+    description: bug, intended, not-covered or need-info; empty when no report was attached.
+    value: ${{ steps.triage.outputs.outcome }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install elan
+      shell: bash
+      run: |
+        if ! command -v lake > /dev/null; then
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+        fi
+    - name: Read the report and triage it
+      id: triage
+      shell: bash
+      env:
+        PROJECT: ${{ inputs.project }}
+        MODEL: ${{ inputs.model }}
+        RULES_URL: ${{ inputs.rules-url }}
+      run: |
+        export PATH="$HOME/.elan/bin:$PATH"
+        out="$RUNNER_TEMP/tribrach-triage"
+        python3 "$GITHUB_ACTION_PATH/issue.py" pull "$GITHUB_EVENT_PATH" "$out" --model "$MODEL"
+        if [ ! -s "$out/reports.json" ] || [ "$(cat "$out/reports.json")" = "[]" ]; then
+          echo "No report attached; nothing to triage."
+          exit 0
+        fi
+        (cd "$PROJECT" && lake build triage)
+        (cd "$PROJECT" && lake exe triage --json "$out/reports.json") > "$out/triage.jsonl"
+        python3 "$GITHUB_ACTION_PATH/issue.py" digest "$out" --rules-url "$RULES_URL"
+        cat "$out/digest.md" >> "$GITHUB_STEP_SUMMARY"
+        echo "outcome=$(cat "$out/outcome")" >> "$GITHUB_OUTPUT"
+    - name: Post or update the digest
+      if: steps.triage.outputs.outcome != ''
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        REPO: ${{ github.repository }}
+        ISSUE: ${{ github.event.issue.number }}
+        LABELS: ${{ inputs.labels }}
+      run: |
+        out="$RUNNER_TEMP/tribrach-triage"
+        body="$out/digest.md"
+        group=$(cat "$out/group")
+        # Earlier issues with the same trace, found by their group label.
+        others=$(gh api "repos/$REPO/issues?state=all&labels=group:$group&per_page=100" \
+          --jq '.[] | select(.pull_request == null) | .number' | grep -vx "$ISSUE" | sed 's/^/#/' | paste -sd, - | sed 's/,/, /g' || true)
+        if [ -n "$others" ]; then
+          printf '\nSame trace as %s.\n' "$others" >> "$body"
+        fi
+        if [ "$LABELS" = "true" ]; then
+          args=()
+          while read -r l; do
+            [ -n "$l" ] || continue
+            gh api "repos/$REPO/labels" -f name="$l" -f color=ededed > /dev/null 2>&1 || true
+            args+=(-f "labels[]=$l")
+          done < "$out/labels"
+          gh api "repos/$REPO/issues/$ISSUE/labels" "${args[@]}" > /dev/null
+        fi
+        marker='<!-- tribrach-triage -->'
+        id=$(gh api "repos/$REPO/issues/$ISSUE/comments" --paginate --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n 1)
+        if [ -n "$id" ]; then
+          gh api -X PATCH "repos/$REPO/issues/comments/$id" -F "body=@$body" > /dev/null
+        else
+          gh api "repos/$REPO/issues/$ISSUE/comments" -F "body=@$body" > /dev/null
+        fi
