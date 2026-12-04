@@ -1,0 +1,13 @@
+name = "rule-conflicts"
+defaultTargets = ["Refunds", "conflicts"]
+
+[[require]]
+name = "tribrach"
+path = "../.."
+
+[[lean_lib]]
+name = "Refunds"
+
+[[lean_exe]]
+name = "conflicts"
+root = "Main"

@@ -642,6 +642,14 @@ more repros in the same shape: `examples/payment-retry` (an idempotency
 key checked, then inserted, charges twice) and `examples/ledger-ids` (a
 rejected posting burns a sequence number).
 
+**Rules that can't both hold.** `Tribrach.Conflicts` checks a rule set
+before a model follows it: wherever two rules apply to the same state and
+operation, some outcome (the setup's `outcomes` and every reachable state)
+must satisfy both. A pair that no outcome satisfies is a conflict, reported
+with the shortest way to reach it. It reads only the rules, operations and
+reachable states, so it works while the rules are still being agreed.
+Example: `examples/rule-conflicts`.
+
 `Setup.main` gives a ready-made command (`--write`, `--check`, `--json`),
 and `Setup.json` emits `tribrach.cards.v1`. The cards are checked over the
 search, not proved. Examples: `examples/feedback-triage` and the smaller

@@ -8,6 +8,7 @@ import Tribrach.Stratified
 import Tribrach.Triage
 import Tribrach.TriageRaces
 import Tribrach.Cards
+import Tribrach.Conflicts
 import Tribrach.Interleave
 import Tribrach.Evidence
 import Tribrach.Readiness
