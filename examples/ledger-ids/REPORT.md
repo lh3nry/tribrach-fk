@@ -19,9 +19,9 @@ Overall: **refuted** (the weakest claim decides). 3 checked, 1 refuted.
 **Sequence: no race between concurrent operations**: counterexample
 
 1. start from ids none, next 1
-1. `post` (1): takes the next id
-1. `post` (2): takes the next id
-1. `post` (2): inserts entry 2 and commits
+1. first `post`: takes the next id
+1. second `post`: takes the next id
+1. second `post`: inserts entry 2 and commits
 1. ends in ids 2, next 3: breaks "ids never skip"
 
 Fix: Take the id from a counter row updated in the posting's transaction (UPDATE … RETURNING), so a rollback gives the id back and the next posting waits for the commit.
