@@ -90,7 +90,19 @@ def diffs : List (String × String × Report × Report) := [
     one [{ rev 3 "fedcba9876543210" with level := .tested, source := "exchanges" }]),
   ("moved", "a contract claim moved to another section is the same claim",
     { title := "Change", sections := [{ name := "Compatibility", claims := [rev 2 "0123456789abcdef"] }] },
-    { title := "Change", sections := [{ name := "Contracts", claims := [rev 2 "0123456789abcdef"] }] })]
+    { title := "Change", sections := [{ name := "Contracts", claims := [rev 2 "0123456789abcdef"] }] }),
+  ("gains-contract", "a claim that gains a contract id is one keyed entry, matched by section and subject, not removed plus added",
+    one [seats, tickets], one [seats.about meters, tickets]),
+  ("gains-contract-weaker", "a re-keyed claim that is also weaker says both",
+    one [seats, tickets], one [withLevel (seats.about meters) .tested, tickets]),
+  ("loses-contract", "a claim that loses its contract id is keyed too",
+    one [seats.about meters], one [seats]),
+  ("gains-contract-and-removed", "a real removal beside a re-keyed claim is still removed",
+    one [seats, tickets], one [seats.about meters]),
+  ("contract-swapped", "a claim that moves from one contract to another is not re-keyed: removed and added",
+    one [seats.about meters], one [seats.about { meters with id := ⟨"meters.stop"⟩ }]),
+  ("gains-contract-other-section", "section and subject must both match: a claim that gains a contract in another section is removed and added",
+    one [seats], { title := "Change", sections := [{ name := "Contracts", claims := [seats.about meters] }] })]
 
 def ownerRules : List OwnerRule := [
   { pattern := "*", owners := ["maintainers"] },
@@ -114,6 +126,11 @@ def ownedHead : Report :=
   { title := "Change", sections := [{ name := "Rules", claims := [withLevel seats .proved, withLevel tickets .assumed] },
     { name := "Compatibility", claims := [rev 3 "fedcba9876543210"] }] }
 
+/-- Adopting contract ids: every claim gains one and nothing else changes,
+so no approval is asked, though `*` would own a removal. -/
+def keyedBase : Report := { title := "Change", sections := [{ name := "Rules", claims := [seats, tickets] }] }
+def keyedHead : Report := { title := "Change", sections := [{ name := "Rules", claims := [seats.about meters, tickets] }] }
+
 def reportCase (id about : String) (r : Report) : Json :=
   Json.mkObj [("id", Json.str id), ("about", Json.str about), ("report", r.toJson),
     ("expect", Json.mkObj [("level", Json.str r.level.name),
@@ -122,15 +139,17 @@ def reportCase (id about : String) (r : Report) : Json :=
 
 def file : Json := Json.mkObj [
   ("format", Json.str "tribrach.conformance.evidence.v1"),
-  ("about", Json.str "How evidence combines and how claims are keyed, and how two reports compare. combine: Level.best (a refutation wins, else the strongest piece; unknown with none) and Level.all (the weakest; proved with none). reports: tribrach.evidence.v1 documents with the overall level (Level.all of the claims), each claim's key in order (contract:<id>, else <section>/<subject>) and the keys used more than once. diffs: base and head reports and their tribrach.evidence-diff.v1 (claims matched by key; refuted when newly refuted, else weaker or stronger by level; revised when the revision or stamp changed; removed, added; unchanged claims left out; base order, then new claims). owners: a tribrach.owners.v1 file (match an exact contract id, a prefix ending in *, or * for every claim including those without a contract; the last matching rule wins) and lookups; ownedDiff: a diff with those owners. Written by tools/EvidenceCases.lean."),
+  ("about", Json.str "How evidence combines and how claims are keyed, and how two reports compare. combine: Level.best (a refutation wins, else the strongest piece; unknown with none) and Level.all (the weakest; proved with none). reports: tribrach.evidence.v1 documents with the overall level (Level.all of the claims), each claim's key in order (contract:<id>, else <section>/<subject>) and the keys used more than once. diffs: base and head reports and their tribrach.evidence-diff.v1 (claims matched by key; refuted when newly refuted, else weaker or stronger by level; revised when the revision or stamp changed; keyed when a claim only in the base and one only in the head share section and subject and one of them has no contract (one entry under the head key, previous = the base key, with any level change but no revised); removed, added; unchanged claims left out; base order, then new claims). owners: a tribrach.owners.v1 file (match an exact contract id, a prefix ending in *, or * for every claim including those without a contract; the last matching rule wins) and lookups; ownedDiff: a diff with those owners. Written by tools/EvidenceCases.lean."),
   ("levels", levelsJson Level.all_levels),
   ("combine", Json.arr (combineCases.map combineJson).toArray),
   ("reports", Json.arr (reports.map fun (i, a, r) => reportCase i a r).toArray),
   ("diffs", Json.arr (diffs.map fun (i, a, b, h) => Json.mkObj [("id", Json.str i), ("about", Json.str a),
     ("base", b.toJson), ("head", h.toJson), ("expect", diffJson b h)]).toArray),
   ("owners", ownersJson),
-  ("ownedDiff", Json.mkObj [("about", Json.str "a diff with the owners file above: each entry names its owners, and approvals lists who is asked for weaker, refuted, removed or revised claims, sorted"),
-    ("base", ownedBase.toJson), ("head", ownedHead.toJson), ("expect", diffJson ownedBase ownedHead ownerRules)])]
+  ("ownedDiff", Json.mkObj [("about", Json.str "a diff with the owners file above: each entry names its owners, and approvals lists who is asked for weaker, refuted, removed or revised claims (not keyed, added or stronger), sorted"),
+    ("base", ownedBase.toJson), ("head", ownedHead.toJson), ("expect", diffJson ownedBase ownedHead ownerRules)]),
+  ("ownedKeyed", Json.mkObj [("about", Json.str "the same owners when a claim only gains a contract id: one keyed entry, owned by the new contract's owners, and no approval asked"),
+    ("base", keyedBase.toJson), ("head", keyedHead.toJson), ("expect", diffJson keyedBase keyedHead ownerRules)])]
 
 def main (args : List String) : IO UInt32 := do
   let text := file.pretty ++ "\n"

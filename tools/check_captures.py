@@ -362,6 +362,8 @@ def check_exports():
          json.loads((ROOT / "tests" / "conformance" / "evidence.json").read_text())["owners"]["file"]),
         ("conformance/evidence.json diff with owners", schema_only(EVIDENCE_DIFF),
          json.loads((ROOT / "tests" / "conformance" / "evidence.json").read_text())["ownedDiff"]["expect"]),
+        ("conformance/evidence.json re-keyed diff with owners", schema_only(EVIDENCE_DIFF),
+         json.loads((ROOT / "tests" / "conformance" / "evidence.json").read_text())["ownedKeyed"]["expect"]),
         ("conformance/store-facets.json facets", store_facets_problems,
          json.loads((ROOT / "tests" / "conformance" / "store-facets.json").read_text())["facets"]),
         *[(f"conformance/store-facets.json import {c['id']} report", evidence_problems, c["expect"]["report"])

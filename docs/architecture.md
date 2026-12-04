@@ -302,7 +302,16 @@ claims are keyed and reports compare.
 with its base branch's (`Evidence.diff`, `tribrach.evidence-diff.v1` with
 `--json`, schema `schema/evidence-diff.schema.json`). Each changed claim is
 `refuted` (newly), `weaker` or `stronger` by level, `revised` (the
-contract's revision or stamp changed), `removed` or `added`.
+contract's revision or stamp changed), `removed` or `added`. A claim that
+only gained (or lost) a contract id is `keyed`: a claim only in the base
+and one only in the head that share section and subject
+(`Claim.plainKey`), when one of them has no contract, are one entry under
+the head key with `previous` set to the base key, plus any change of level.
+So adopting contract ids doesn't read as every claim removed and added. A
+claim that moves from one contract to another is still removed and added.
+Rule cards and interleaving variants can name a contract (`Cards.Rule` and
+`Steps` have an optional `contract`), and `ofCards` and `ofRaces` then tie
+their claims to it.
 `diff_reports_weaker` proves that every shared claim that got weaker has an
 entry saying so. `--fail-on weaker,refuted` makes it exit 1, so CI decides
 what blocks.
@@ -312,7 +321,7 @@ owns which contracts: each rule matches a contract id, a prefix ending in
 `*`, or `*` for everything, and the last match wins (`ownersOf_last`). With
 `--owners FILE` the diff names each entry's owners and lists in `approvals`
 the owners of every claim that got weaker, was refuted or removed, or whose
-contract was revised. Core only says who owns what; requiring their approval
+contract was revised. A `keyed` entry alone asks no one. Core only says who owns what; requiring their approval
 is the host's job. Example: `examples/booking-race` (`lake exe report`,
 [REPORT.md](../examples/booking-race/REPORT.md)).
 
@@ -323,7 +332,9 @@ what must hold, and how strongly. A readiness spec
 (`tribrach.readiness-spec.v1`, `schema/readiness-spec.schema.json`) lists a
 change's obligations. Each has a kind (`safety`, `compatibility`,
 `recovery`, `liveness` or `operations`, reported apart), names the claims
-that discharge it by `Claim.key`, says the weakest level it accepts
+that discharge it by `Claim.key` (a key no claim has also finds a claim
+with a contract by its section and subject, so a spec written before
+claims gained contract ids keeps working), says the weakest level it accepts
 (`needs`), and is mandatory unless it says otherwise.
 
 `lake exe tribrach-ready SPEC.json REPORT.json…` (`Tribrach.Readiness`)

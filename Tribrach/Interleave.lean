@@ -51,6 +51,10 @@ structure Steps (m : Model) where
   /-- Whether the search should find a problem. A planted race says `true`;
   CI fails if the search disagrees. -/
   expectProblem : Bool := false
+  /-- The contract this way of running implements, if any. Its evidence
+  claim then carries the contract's id, revision and stamp
+  (`Evidence.ofRaces`). -/
+  contract : Option Contract := none
 
 /-- What an interleaving search covers and checks. -/
 structure Concurrency (m : Model) where

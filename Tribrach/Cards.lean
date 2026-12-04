@@ -1,5 +1,6 @@
 import Lean
 import Tribrach.Model
+import Tribrach.Contract
 
 /-!
 # Rule cards
@@ -45,6 +46,9 @@ structure Rule (m : Model) where
   applies : m.State → m.Op → Bool
   /-- Whether an outcome follows the rule: before, operation, after. -/
   holds : m.State → m.Op → m.State → Bool
+  /-- The contract the rule states, if any. Its evidence claim then
+  carries the contract's id, revision and stamp (`Evidence.ofCards`). -/
+  contract : Option Contract := none
 
 /-- A seeded bug: a plausible wrong version of the model's step. -/
 structure Bug (m : Model) where
