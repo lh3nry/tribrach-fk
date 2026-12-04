@@ -595,6 +595,16 @@ Findings keep the split between vacuity and mutation coverage:
 - a rule no seeded bug breaks is a coverage finding about the bug list and
   is only reported.
 
+**Review without Lean.** A card is what a person approves: the rule's
+sentence and the examples the search found. `cards --review REVIEWS.json`
+renders a review page, with each card's status against a reviews file
+(`tribrach.rule-reviews.v1`, `schema/rule-reviews.schema.json`): approved,
+stale (approved at an older stamp), edit requested (new wording proposed,
+so the rule has to change), or not reviewed. A card's stamp is a hash of
+its sentence and examples, so an approval covers exactly what the reviewer
+saw. `--require-approved` exits 1 unless every card is approved at its
+current stamp. Example: `examples/rule-cards` (REVIEW.md).
+
 **Interleavings.** `Tribrach.Interleave` splits each operation into steps
 over the shared state and the operation's local state (`Steps`). From every
 reachable state it starts two to `width` operations together and tries

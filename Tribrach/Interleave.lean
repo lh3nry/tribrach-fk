@@ -253,6 +253,7 @@ def mainWith (args : List String) : IO UInt32 := do
     return 1
   let text := S.renderWith C
   match args with
+  | "--review" :: rest => S.reviewMain rest
   | ["--write", path] =>
     IO.FS.writeFile path text
     IO.println s!"wrote {path}"
