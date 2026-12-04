@@ -1,6 +1,7 @@
-# [model-gap] start[0].pinned isn't in the model; observed[0].pinned isn't in the model
+# [not-covered] start[0].pinned isn't in the model; observed[0].pinned isn't in the model
 
 Would create: github-issue
+Verdict: model-gap, medium confidence
 Labels: model-gap
 From: helpdesk 4471 https://help.example.com/tickets/4471
 Model: todo.v1  App: 2.3.0

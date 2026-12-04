@@ -3,6 +3,24 @@
   "report": "issue-12",
   "model": "todo.v1",
   "verdict": "bug",
+  "outcome": "bug",
+  "confidence": {
+    "level": "high",
+    "signals": [
+      {
+        "name": "same-model-version",
+        "count": 1
+      },
+      {
+        "name": "operations-replayed",
+        "count": 2
+      },
+      {
+        "name": "rules-broken",
+        "count": 1
+      }
+    ]
+  },
   "reason": "x",
   "evidence": [],
   "group": "bug-1"
