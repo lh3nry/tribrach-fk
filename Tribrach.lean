@@ -6,6 +6,7 @@ import Tribrach.Contract
 import Tribrach.Logic
 import Tribrach.Stratified
 import Tribrach.Triage
+import Tribrach.TriageRaces
 import Tribrach.Cards
 import Tribrach.Interleave
 import Tribrach.Evidence

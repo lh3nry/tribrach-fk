@@ -235,11 +235,42 @@ def Report.classify {m : Model} (sub : Subject m) (r : Report m) : Verdict × St
     else afterVersion
   | none => afterVersion
 
-/-- Triage a report as received. -/
-def classify {m : Model} (sub : Subject m) (j : Json) : Verdict × String :=
+/-- A report's operations reproduced by running them at once: the way of
+running that races, the problem, the shortest trace and the fix.
+`Tribrach.TriageRaces` finds these with the interleaving search. -/
+structure AtOnce where
+  variant : String
+  problem : String
+  trace : List String
+  fix : Option String := none
+
+/-- A second look for a report: whether its operations, run at once,
+reproduce what the user saw. None by default. -/
+abbrev Second (m : Model) := Report m → Option AtOnce
+
+/-- What the second look found, for a report a one-at-a-time replay can't
+explain (cannot reproduce) or calls a code bug. -/
+def atOnceOf {m : Model} (sub : Subject m) (second : Second m) (j : Json) : Option AtOnce :=
+  match Report.read sub j with
+  | .error _ => none
+  | .ok r =>
+    match (r.classify sub).1 with
+    | .cannotReproduce | .codeBug => second r
+    | _ => none
+
+def AtOnce.reason (a : AtOnce) : String :=
+  s!"reproduces when run at once ({a.variant}): {a.problem}"
+
+/-- Triage a report as received. With a second look, a report that
+reproduces when its operations run at once is a code bug. -/
+def classify {m : Model} (sub : Subject m) (j : Json) (second : Second m := fun _ => none) :
+    Verdict × String :=
   match Report.read sub j with
   | .error e => (.malformed, s!"the report can't be read: {e}")
-  | .ok r => r.classify sub
+  | .ok r =>
+    match atOnceOf sub second j with
+    | some a => (.codeBug, a.reason)
+    | none => r.classify sub
 
 /-- When triage finds no broken rule, the app's state really keeps the
 model's invariant, so a later verdict (differs from the model, expectation
@@ -275,8 +306,11 @@ structure Signal where
 - `expectation-given`: the user said what they expected;
 - `places-expected-differently`: places the expectation differs from the replay;
 - `pieces-missing-from-model`: operations or fields the model doesn't have;
-- `same-trace-reports`: other reports in the batch with the same group. -/
-def signals {m : Model} (sub : Subject m) (j : Json) (same : Nat := 0) : List Signal :=
+- `same-trace-reports`: other reports in the batch with the same group;
+- `reproduces-at-once`: steps in the shortest interleaving that reproduces
+  the report (with a second look). -/
+def signals {m : Model} (sub : Subject m) (j : Json) (same : Nat := 0)
+    (second : Second m := fun _ => none) : List Signal :=
   let fromReport : List Signal :=
     match Report.read sub j with
     | .error _ => []
@@ -296,7 +330,9 @@ def signals {m : Model} (sub : Subject m) (j : Json) (same : Nat := 0) : List Si
           | some e => if gaps == 0 then diffCount (enc e) (enc model) else 0
           | none => 0⟩,
         ⟨"pieces-missing-from-model", gaps⟩ ]
-  (fromReport ++ [({ name := "same-trace-reports", count := same } : Signal)]).filter (·.count > 0)
+  let race := ((atOnceOf sub second j).map (·.trace.length)).getD 0
+  (fromReport ++ [({ name := "same-trace-reports", count := same } : Signal),
+    ({ name := "reproduces-at-once", count := race } : Signal)]).filter (·.count > 0)
 
 /-- Confidence from the signals: `need-info` is always `low`, since there
 is nothing to act on yet; otherwise `high` with three or more signals,
@@ -317,9 +353,11 @@ def groupKey (v : Verdict) (j : Json) : String :=
 /-- The machine-readable result for one report (`tribrach.triage.v1`). The
 report's `source` is passed through so a router can answer the original
 ticket. -/
-def result {m : Model} (sub : Subject m) (j : Json) (same : Nat := 0) : Json :=
-  let (v, why) := classify sub j
-  let sig := signals sub j same
+def result {m : Model} (sub : Subject m) (j : Json) (same : Nat := 0)
+    (second : Second m := fun _ => none) : Json :=
+  let (v, why) := classify sub j second
+  let sig := signals sub j same second
+  let race := atOnceOf sub second j
   let id := (j.getObjValAs? String "id").toOption.getD "(no id)"
   let source : List (String × Json) :=
     match j.getObjVal? "source" with
@@ -338,14 +376,17 @@ def result {m : Model} (sub : Subject m) (j : Json) (same : Nat := 0) : Json :=
     ("reason", Json.str why),
     -- A model gap lists each missing piece; other verdicts have one reason.
     ("evidence", toJson (if v == .modelGap then why.splitOn "; " else [why])),
-    ("group", Json.str (groupKey v j))] ++ source)
+    ("group", Json.str (groupKey v j))] ++ source ++
+    (race.map fun a => [("atOnce", Json.mkObj ([("variant", Json.str a.variant),
+      ("problem", Json.str a.problem), ("trace", toJson a.trace)] ++
+      (a.fix.map fun f => [("fix", Json.str f)]).getD []))]).getD [])
 
 /-- Read a JSON array of reports and print one line each: plain text, or one
 `tribrach.triage.v1` object per line with `json`. Returns 1 if any report's
 `triage` field disagrees with its verdict (mismatches go to stderr in JSON
 mode), and 2 if the file can't be read. -/
-def runFile {m : Model} (sub : Subject m) (path : String) (json : Bool := false) :
-    IO UInt32 := do
+def runFile {m : Model} (sub : Subject m) (path : String) (json : Bool := false)
+    (second : Second m := fun _ => none) : IO UInt32 := do
   let text ← IO.FS.readFile path
   match Json.parse text >>= fun j => j.getArr? with
   | .error e => do
@@ -353,34 +394,39 @@ def runFile {m : Model} (sub : Subject m) (path : String) (json : Bool := false)
     return 2
   | .ok arr => do
     let mut failures : Nat := 0
-    let groups := arr.toList.map (fun j => groupKey (classify sub j).1 j)
+    let groups := arr.toList.map (fun j => groupKey (classify sub j second).1 j)
     for j in arr do
-      let g := groupKey (classify sub j).1 j
+      let g := groupKey (classify sub j second).1 j
       let same := groups.count g - 1
       -- Read the id and expected verdict leniently, so malformed reports
       -- can still be listed and checked.
       let id := (j.getObjValAs? String "id").toOption.getD "(no id)"
       let want := (j.getObjValAs? String "triage").toOption
-      let (t, why) := classify sub j
+      let (t, why) := classify sub j second
       let mark := match want with
         | some w => if w == t.name then "ok  " else "FAIL"
         | none => "    "
       if mark == "FAIL" then
         failures := failures + 1
       if json then
-        IO.println (result sub j same).compress
+        IO.println (result sub j same second).compress
         if mark == "FAIL" then
           IO.eprintln s!"FAIL {id}: {t.name}, expected {want.getD ""}"
       else
-        let sig := signals sub j same
+        let sig := signals sub j same second
         IO.println s!"{mark} {id}: {t.outcome.name}, {confidence t.outcome sig} confidence ({t.name}: {why})"
+        if let some a := atOnceOf sub second j then
+          for l in a.trace do IO.println s!"       {l}"
+          if let some f := a.fix then IO.println s!"       fix: {f}"
     return (if failures == 0 then 0 else 1)
 
-/-- A ready-made command line: `[--json] [reports.json]`. -/
-def main {m : Model} (sub : Subject m) (args : List String) : IO UInt32 :=
+/-- A ready-made command line: `[--json] [reports.json]`. With a second
+look (`Tribrach.TriageRaces`), reports are also replayed at once. -/
+def main {m : Model} (sub : Subject m) (args : List String)
+    (second : Second m := fun _ => none) : IO UInt32 :=
   let json := args.contains "--json"
   let rest := args.filter (· != "--json")
-  runFile sub (rest.headD "reports.json") json
+  runFile sub (rest.headD "reports.json") json second
 
 end Triage
 end Tribrach

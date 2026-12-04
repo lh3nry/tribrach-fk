@@ -1,0 +1,15 @@
+[
+  { "format": "tribrach.report.v1", "id": "charged-twice", "model": "payment-retry.v1",
+    "note": "I paid once and my card shows two charges for the same order.",
+    "start": { "charges": 0 }, "ops": [{ "op": "charge" }, { "op": "charge" }],
+    "observed": { "charges": 2 }, "expected": { "charges": 1 },
+    "triage": "code-bug" },
+  { "format": "tribrach.report.v1", "id": "retry-returned-the-charge", "model": "payment-retry.v1",
+    "note": "The app retried and I see one charge. Just checking.",
+    "start": { "charges": 0 }, "ops": [{ "op": "charge" }, { "op": "charge" }],
+    "observed": { "charges": 1 }, "triage": "cannot-reproduce" },
+  { "format": "tribrach.report.v1", "id": "one-request", "model": "payment-retry.v1",
+    "note": "One payment, one charge.",
+    "start": { "charges": 0 }, "ops": [{ "op": "charge" }],
+    "observed": { "charges": 1 }, "triage": "cannot-reproduce" }
+]

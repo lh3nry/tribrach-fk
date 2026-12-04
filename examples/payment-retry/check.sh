@@ -5,3 +5,4 @@ set -eu
 lake exe cards --check RULES.md
 lake exe report --check REPORT.md
 lake exe repro --check REPRO.md
+lake exe triage reports.json

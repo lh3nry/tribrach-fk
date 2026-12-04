@@ -28,11 +28,23 @@
             "additionalProperties": false,
             "required": ["name", "count"],
             "properties": {
-              "name": { "enum": ["same-model-version", "operations-replayed", "rules-broken", "places-differ-from-model", "expectation-given", "places-expected-differently", "pieces-missing-from-model", "same-trace-reports"] },
+              "name": { "enum": ["same-model-version", "operations-replayed", "rules-broken", "places-differ-from-model", "expectation-given", "places-expected-differently", "pieces-missing-from-model", "same-trace-reports", "reproduces-at-once"] },
               "count": { "type": "integer", "minimum": 1 }
             }
           }
         }
+      }
+    },
+    "atOnce": {
+      "type": "object",
+      "description": "The report reproduces when its operations run at once: the way of running, the problem, the shortest interleaving and the fix.",
+      "additionalProperties": false,
+      "required": ["variant", "problem", "trace"],
+      "properties": {
+        "variant": { "type": "string" },
+        "problem": { "type": "string" },
+        "trace": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "fix": { "type": "string" }
       }
     },
     "reason": { "type": "string" },
