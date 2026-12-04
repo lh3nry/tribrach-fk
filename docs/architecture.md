@@ -198,6 +198,21 @@ formats the same way by passing `tests/conformance` (see its README);
   the old reader turns the new one into the old one, and that the old
   reader refuses a message with no old form. Written by
   `Wire.versionsFile` from `Wire.versionCases`.
+- **Kernels** (`tribrach.kernel.v1`, `schema/kernel.schema.json`): a pure
+  decision (`Tribrach.Kernel`) as a small typed expression over records,
+  enums, tagged unions and optionals: field access, scalar `eq`, `and`,
+  `not`, `if`, case tests (`is`), `val` of a `some`, and constructors. No
+  loops, recursion or arithmetic. A project proves
+  `eval env body = encode (model inputs)` for every input and exports the
+  types, parameters, result, body and cases computed from the model. An
+  instrument prints the body as host code (refusing a kernel
+  `Kernel.typeErrors` rejects) and replays the cases against what it
+  printed, so the printer is tested though not proved. Everything around
+  the decision (reads, locks, transactions, the network) is the host's
+  shell, checked by links, store plans and races. Core never prints host
+  code. `tests/conformance/kernels.json` (`tools/KernelCases.lean`) holds
+  kernels using every form, and malformed ones an instrument must refuse.
+  Example: `examples/parking-subscriptions` (`BillingKernel.lean`).
 - **Claims** (planned next): which properties are proved, which are tested,
   and by what.
 

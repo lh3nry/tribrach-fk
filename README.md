@@ -44,6 +44,7 @@ Everything below is in this repo, built by `lake build` and checked in CI.
 | Links to code | `Link`, `Export`, `Package`, `Oracle` | Lean definitions linked to host symbols, with stamps for drift. A project's exporter writes the manifest, replay vectors and dependency graph that instruments read, so instruments never read Lean. The oracle generates fresh random or exhaustive vectors on demand. |
 | Contracts and change | `Contract`, `Impact`, `Version` | Stable contract ids and revisions; when one changes, every contract that relied on it gets a proved or derived verdict with a checked why tree. `Version` gives one change in both directions, with proofs that old and new readers and writers agree. |
 | Wire and schemas | `Schema`, `Pattern`, `Wire` | JSON types described once in Lean: the JSON Schema, the codecs, and pattern trees for strings all come from one description. |
+| Kernels | `Kernel` | A pure decision written as a small expression, proved equal to its Lean definition for every input and exported (`tribrach.kernel.v1`) with cases, for an instrument to print as host code and replay. The shell around it (store, locks, network) stays the host's own code. |
 | Stores | `Table`, `TableSuite`, `Conform`, `FillSuite`, `StorePlan`, `StoreDialect`, `StorePlanGen`, `FillPlan`, `StoreFacets`, `Finding` | A reference store for tables made from the same types (checks, keys, foreign keys, delete rules, migrations); whether a backfill's computed value passes a new column's checks for every row, with a search for rows that have none; run plans a runner executes against a real store; dialects saying how a store spells and reports them; one plan generator for every SQL store, for table cases and for fills; facets of schema changes (locks, rewrites) and mappings from existing migration linters onto them; findings a DBA can act on, with a verdict computed from the evidence, the assumptions and a database's counts. |
 | Evidence and readiness | `Evidence`, `Readiness` | Every result as a claim with a level, from proved through checked, tested, observed and assumed to unknown and refuted; reports, their diffs, and owners; `lake exe tribrach-ready` reads reports against what a change needs and gives a verdict. |
 | Reasoning and feedback | `Logic`, `Stratified`, `Triage`, `TriageRaces` | Datalog with checked why trees; replaying user feedback against a model to say whether it is a bug, intended, not covered by the rules, or needs more information, with a confidence counted from the replay; `TriageRaces` also replays a report's operations at once, so a race the user hit is a bug with its shortest trace. |
@@ -88,7 +89,8 @@ builds. Good places to start:
   bank. A renewal that reads then charges is charged twice by a retry, or
   after a cancellation or a withdrawal of consent; a locked agreement fixes
   all three, each with a generated bug story. The bank's side,
-  `billing.charge`, is exported as schemas and replayable exchanges;
+  `billing.charge`, is exported as schemas and replayable exchanges, and
+  its decision as a proved kernel for printing as code;
 - `booking-race`: a race found by interleaving search, and the report built
   from proofs, cards and searches;
 - `event-feed`: exact reproduction. The search finds the shortest

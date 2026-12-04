@@ -1,5 +1,5 @@
 name = "parking-subscriptions"
-defaultTargets = ["Subscription", "Billing", "cards", "report", "repro"]
+defaultTargets = ["Subscription", "Billing", "BillingKernel", "cards", "report", "repro"]
 
 [[require]]
 name = "tribrach"
@@ -11,6 +11,10 @@ name = "Subscription"
 # Compiling Billing writes exported/ (see #tribrach_write).
 [[lean_lib]]
 name = "Billing"
+
+# Compiling BillingKernel writes exported/kernels/ (the decision as a kernel).
+[[lean_lib]]
+name = "BillingKernel"
 
 [[lean_exe]]
 name = "cards"

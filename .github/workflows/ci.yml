@@ -38,6 +38,8 @@ jobs:
         run: lake env lean --run tools/StorePlanCases.lean
       - name: Store dialect conformance cases match Tribrach.StoreDialect
         run: lake env lean --run tools/StoreDialectCases.lean
+      - name: Kernel conformance cases match Tribrach.Kernel
+        run: lake env lean --run tools/KernelCases.lean
       - name: Fill conformance cases match Tribrach.Conform
         run: lake env lean --run tools/FillCases.lean
       - name: Finding cases match Tribrach.Finding
