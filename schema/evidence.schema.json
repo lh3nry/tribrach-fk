@@ -63,7 +63,8 @@
         "contract": { "type": "string", "minLength": 1, "description": "The contract id the claim is about." },
         "revision": { "type": "integer", "minimum": 0, "description": "The contract's revision when the report was made." },
         "stamp": { "type": "string", "pattern": "^[0-9a-f]{16}$", "description": "The contract's stamp when the report was made." },
-        "fix": { "type": "string", "minLength": 1, "description": "For a refutation: what fixes it, in plain words." }
+        "fix": { "type": "string", "minLength": 1, "description": "For a refutation: what fixes it, in plain words." },
+        "headline": { "type": "string", "minLength": 1, "description": "The claim as a reviewer would put it, for a heading: the rule at stake." }
       }
     }
   }

@@ -179,6 +179,10 @@ structure Claim where
   /-- For a refutation: what fixes it, in plain words, such as the design
   that closes a race. A pull request comment shows it as "what to do". -/
   fix : Option String := none
+  /-- The claim as a reviewer would put it, for a heading: the rule at
+  stake rather than the design's name, such as "No seat is sold twice
+  (when operations run at once)". -/
+  headline : Option String := none
 
 /-- A `proved` claim. It takes the proof itself, so it can't be made
 without one. -/
@@ -288,7 +292,8 @@ def Claim.toJson (c : Claim) : Json :=
     (c.contract.map (fun s => [("contract", Json.str s)])).getD [] ++
     (c.revision.map (fun n => [("revision", (n : Json))])).getD [] ++
     (c.stamp.map (fun s => [("stamp", Json.str s)])).getD [] ++
-    (c.fix.map (fun s => [("fix", Json.str s)])).getD [])
+    (c.fix.map (fun s => [("fix", Json.str s)])).getD [] ++
+    (c.headline.map (fun s => [("headline", Json.str s)])).getD [])
 
 def Provenance.toJson (p : Provenance) : Json :=
   Json.mkObj ((p.commit.map (fun s => [("commit", Json.str s)])).getD [] ++
@@ -328,7 +333,7 @@ def Claim.fromJson? (j : Json) : Except String Claim := do
     | .error _ => []
   return { subject := ← str "subject", statement := ← str "statement", level, source := ← str "source"
            scope := opt "scope", trace, contract := opt "contract"
-           revision := (j.getObjValAs? Nat "revision").toOption, stamp := opt "stamp", fix := opt "fix" }
+           revision := (j.getObjValAs? Nat "revision").toOption, stamp := opt "stamp", fix := opt "fix", headline := opt "headline" }
 
 /-- Read a `tribrach.evidence.v1` document. Provenance isn't read back:
 a diff compares claims. -/
@@ -623,7 +628,10 @@ def renderComment (base head : Report) (rules : List OwnerRule := []) : String :
     let st := (c.map (·.statement)).getD e.key
     let owners := ownersOf rules e.contract
     let worst := (Change.all.find? e.changes.contains).getD .weaker
-    [s!"### {st}", "", s!"**What changed:** {e.what}."] ++
+    let heading := ((c.bind (·.headline)).getD st)
+    [s!"### {heading}", ""] ++
+    (if heading != st then [s!"**Claim:** {st}."] else []) ++
+    [s!"**What changed:** {e.what}."] ++
     ((e.head.map fun h => [s!"**Evidence:** {plainSource h}."]).getD []) ++
     (match e.head with
      | some h => if h.trace.isEmpty then [] else
@@ -632,18 +640,22 @@ def renderComment (base head : Report) (rules : List OwnerRule := []) : String :
      | none => []) ++
     ["", s!"**What to do:** {((e.head.bind (·.fix)).filter (fun _ => worst == .refuted)).getD worst.advice}"] ++
     (if owners.isEmpty then [] else [s!"Approval needed from: {", ".intercalate owners}."]) ++ [""]
-  let lines := [commentMarker, "## Tribrach evidence check", "",
-    s!"Overall evidence: **{base.level.name}** on the base, **{head.level.name}** here."  , ""] ++
+  let n := attention.length
+  let lines := [commentMarker, "## Tribrach evidence check", ""] ++
+    -- The overall level only matters when it moves.
+    (if base.level != head.level then
+      [s!"Overall evidence: was **{base.level.name}**, now **{head.level.name}**.", ""] else []) ++
     (if attention.isEmpty then
       ["No rule lost evidence. Nothing here needs an owner's approval.", ""]
      else
-      [s!"{attention.length} rule(s) need a look:", ""] ++ attention.flatMap block) ++
+      [if n == 1 then "1 rule needs a look:" else s!"{n} rules need a look:", ""] ++ attention.flatMap block) ++
     (if other.isEmpty then [] else
       ["Also changed, no approval needed:", ""] ++
       other.map (fun e => s!"- {((claim e).map (·.statement)).getD e.key}: {e.what}" ++
         (if e.changes.contains .keyed then " (now tied to a contract id)" else "")) ++ [""]) ++
+    -- Each rule names its owners; the summary is for more than one rule.
     (let a := approvals rules es
-     if a.isEmpty then [] else [s!"Approval asked from: {", ".intercalate a}.", ""])
+     if a.isEmpty || n ≤ 1 then [] else [s!"Approval asked from: {", ".intercalate a}.", ""])
   "\n".intercalate lines
 
 def readReport (path : String) : IO Report := do
@@ -761,25 +773,55 @@ def ofCards (S : Cards.Setup m) : List Claim :=
     | some k => c.about k
     | none => c
 
+/-- "first", "second", … for the operations in a trace. -/
+def ordinal (k : Nat) : String :=
+  (["first", "second", "third", "fourth", "fifth", "sixth"][k]?).getD s!"operation {k + 1}"
+
+/-- How a trace names operation `k`: by its name when no other operation
+has it ("`read`"), else by its order among those that do ("first `append`",
+"second `append`"). -/
+def opLabel (names : List String) (k : Nat) : String :=
+  let name := (names[k]?).getD "?"
+  let same := names.countP (· == name)
+  if same ≤ 1 then name else
+    let before := (names.take k).countP (· == name)
+    s!"{ordinal before} {name}"
+
+/-- A sentence's first letter in upper case. -/
+def capital (s : String) : String :=
+  match s.toList with
+  | c :: cs => String.ofList (c.toUpper :: cs)
+  | [] => s
+
+/-- The rule a race breaks, in plain words. -/
+def raceRule : Cards.RaceKind → String
+  | .invariant n => n
+  | .notSerialisable => "running at once ends where some one-at-a-time order would"
+  | .doesNotFinish => "every operation finishes"
+  | .stuck => "operations never wait on each other forever"
+
 /-- One claim per way of running: `checked` that no interleaving races, or
 `refuted` with the shortest trace. A variant with a contract gives a
 claim tied to it. -/
 def ofRaces (S : Cards.Setup m) (C : Cards.Concurrency m) : List Claim :=
   (C.variants.zip (S.raceReports C)).map fun (v, r) =>
+    let atOnce (rule : String) := some s!"{capital rule} (when operations run at once)"
     let c : Claim := match r.races.head? with
     | none =>
       { subject := r.variant, statement := s!"{r.variant}: no race between concurrent operations"
         level := .checked, source := "interleaving search"
-        scope := some s!"{r.starts} start states, {C.width} operations at once, {r.visited} situations" }
+        scope := some s!"{r.starts} start states, {C.width} operations at once, {r.visited} situations"
+        headline := if C.invariants.isEmpty then none else atOnce ("; ".intercalate (C.invariants.map (·.1))) }
     | some x =>
       let names := x.ops.map S.showOp
       { subject := r.variant, statement := s!"{r.variant}: no race between concurrent operations"
         level := .refuted, source := "interleaving search"
         scope := some s!"{r.starts} start states, {C.width} operations at once"
         trace := s!"start from {S.showState x.start}" ::
-          x.trace.map (fun (k, l) => s!"{(names[k]?).getD "?"} ({k + 1}): {l}") ++
+          x.trace.map (fun (k, l) => s!"{opLabel names k}: {l}") ++
           [s!"ends in {S.showState x.final}: {x.kind.text}"]
-        fix := v.fix }
+        fix := v.fix
+        headline := atOnce (raceRule x.kind) }
     match v.contract with
     | some k => c.about k
     | none => c
