@@ -1,0 +1,10 @@
+{
+  "format": "tribrach.rule-reviews.v1",
+  "reviews": [
+    { "rule": "Booking", "stamp": "d6466add8589ac2c", "by": "product-owner", "verdict": "approved" },
+    { "rule": "Booking when full", "stamp": "0000000000000000", "by": "product-owner", "verdict": "approved",
+      "note": "Approved before the venue grew a waiting list; the examples have changed since." },
+    { "rule": "Cancelling", "stamp": "7250e3a08127f7e9", "by": "support-lead", "verdict": "edit",
+      "proposed": "Cancelling frees the seat the customer booked, and does nothing when no seat is taken." }
+  ]
+}

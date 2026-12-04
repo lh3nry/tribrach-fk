@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tribrach-dev/tribrach/schema/rule-reviews.schema.json",
+  "title": "Tribrach rule reviews, version 1",
+  "description": "People's reviews of rule cards (Tribrach.Cards.RuleReview): each approves a card, or asks for new wording, at the card's stamp (a hash of its sentence and examples). The last review of a rule decides; an approval of another stamp is stale.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "reviews"],
+  "properties": {
+    "format": { "const": "tribrach.rule-reviews.v1" },
+    "reviews": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rule", "stamp", "by", "verdict"],
+        "properties": {
+          "rule": { "type": "string", "minLength": 1, "description": "The rule's name, as on its card." },
+          "stamp": { "type": "string", "pattern": "^[0-9a-f]{16}$", "description": "The stamp shown under the card when it was reviewed." },
+          "by": { "type": "string", "minLength": 1, "description": "Who reviewed it." },
+          "verdict": { "enum": ["approved", "edit"] },
+          "proposed": { "type": "string", "minLength": 1, "description": "For an edit: the sentence the reviewer wants." },
+          "note": { "type": "string" }
+        },
+        "if": { "properties": { "verdict": { "const": "edit" } } },
+        "then": { "required": ["proposed"] }
+      }
+    }
+  }
+}

@@ -438,12 +438,180 @@ def json : Json :=
           | none => Json.null),
         ("visited", r.visited)])).toArray)]
 
+end Setup
+
+/-! ## Review
+
+A rule card is what a reviewer approves: the rule's sentence and the
+examples the search found. They approve or ask for new wording without
+reading Lean. Reviews live in a file (`tribrach.rule-reviews.v1`), and each
+names the card's **stamp**, a hash of what the reviewer saw: the sentence
+and every example. When the model or the rule changes what the card shows,
+the stamp changes and the approval goes stale, so it has to be looked at
+again. -/
+
+/-- What a reviewer decided about one card. -/
+inductive ReviewVerdict where
+  | approved
+  /-- New wording proposed: the rule (and its Lean definition) should change. -/
+  | edit
+  deriving DecidableEq, Repr
+
+structure RuleReview where
+  rule : String
+  stamp : String
+  by_ : String
+  verdict : ReviewVerdict
+  /-- For an edit: the sentence the reviewer wants. -/
+  proposed : Option String := none
+  note : Option String := none
+
+/-- A card's status against the reviews. -/
+inductive ReviewStatus where
+  | approved (by_ : String)
+  /-- Approved, but the card has changed since. -/
+  | stale (by_ : String)
+  | editRequested (by_ : String) (proposed : String)
+  | unreviewed
+
+def ReviewStatus.fields : ReviewStatus → List (String × Json)
+  | .approved b => [("by", Json.str b)]
+  | .stale b => [("by", Json.str b)]
+  | .editRequested b p => [("by", Json.str b), ("proposed", Json.str p)]
+  | .unreviewed => []
+
+def ReviewStatus.name : ReviewStatus → String
+  | .approved _ => "approved" | .stale _ => "stale" | .editRequested _ _ => "edit-requested" | .unreviewed => "unreviewed"
+
+/-- 16 hex digits. -/
+def hex16 (n : UInt64) : String :=
+  let digits := (List.range 16).map fun i => ((n >>> (4 * (15 - i).toUInt64)) &&& 15).toNat
+  String.ofList (digits.map fun d => "0123456789abcdef".toList[d]!)
+
+def readReviews (j : Json) : Except String (List RuleReview) := do
+  let fmt ← j.getObjValAs? String "format"
+  if fmt != "tribrach.rule-reviews.v1" then throw s!"format {fmt}, want tribrach.rule-reviews.v1"
+  let rs ← j.getObjValAs? (Array Json) "reviews"
+  rs.toList.mapM fun r => do
+    let v ← r.getObjValAs? String "verdict"
+    let verdict ← match v with
+      | "approved" => pure ReviewVerdict.approved
+      | "edit" => pure .edit
+      | other => throw s!"verdict {other}, want approved or edit"
+    let proposed := (r.getObjValAs? String "proposed").toOption
+    if verdict == .edit && proposed.isNone then throw "an edit review needs proposed wording"
+    return { rule := ← r.getObjValAs? String "rule", stamp := ← r.getObjValAs? String "stamp"
+             by_ := ← r.getObjValAs? String "by", verdict, proposed
+             note := (r.getObjValAs? String "note").toOption }
+
+namespace Setup
+
+variable (S : Setup m)
+
+/-- What the reviewer sees on a card, as one string: the sentence and every
+example, as the project shows them. -/
+def cardText (c : Card m) : String :=
+  let ex (e : Example m) := s!"{S.showState e.1} | {S.showOp e.2.1} | {S.showState e.2.2}"
+  "\n".intercalate ([c.rule.name, c.rule.plain] ++ c.allowed.map ex ++ c.forbidden.map (fun f => s!"{f.2}: {ex f.1}"))
+
+def stamp (c : Card m) : String := hex16 (hash (S.cardText c))
+
+/-- A card's status: the last review of this rule decides. An approval of
+another stamp is stale; an edit of another stamp no longer applies. -/
+def statusOf (reviews : List RuleReview) (c : Card m) : ReviewStatus :=
+  match (reviews.filter (·.rule == c.rule.name)).getLast? with
+  | none => .unreviewed
+  | some r =>
+    if r.stamp != S.stamp c then
+      if r.verdict == .approved then .stale r.by_ else .unreviewed
+    else match r.verdict with
+      | .approved => .approved r.by_
+      | .edit => .editRequested r.by_ (r.proposed.getD "")
+
+/-- The review page: every card with its status, sentence, examples and
+stamp, and how to approve or propose new wording. -/
+def renderReview (reviews : List RuleReview) : String :=
+  let cards := S.cards
+  let count (p : ReviewStatus → Bool) := (cards.filter (fun c => p (S.statusOf reviews c))).length
+  let body := ((List.range cards.length).zip cards).flatMap fun (i, c) =>
+    let st := S.statusOf reviews c
+    let line := match st with
+      | .approved b => s!"**Approved** by {b}."
+      | .stale b => s!"**Needs a new look.** {b} approved an earlier version; the examples or wording have changed since."
+      | .editRequested b p => s!"**New wording requested** by {b}. The rule has to change before this card can be approved:\n\n> {p}"
+      | .unreviewed => "**Not reviewed yet.**"
+    [s!"## {i + 1}. {c.rule.name}", "", s!"> {c.rule.plain}", "", line, "",
+     "What it allows:", "", "| Before | Action | After |", "| --- | --- | --- |"] ++
+    c.allowed.map S.row ++
+    (if c.forbidden.isEmpty then [""] else
+      ["", "What it stops:", "", "| Mistake | Before | Action | Would show |", "| --- | --- | --- | --- |"] ++
+      c.forbidden.map (fun f => s!"| {f.2} | {S.showState f.1.1} | {S.showOp f.1.2.1} | {S.showState f.1.2.2} |") ++ [""]) ++
+    [s!"Stamp: `{S.stamp c}`", ""]
+  "\n".intercalate ([
+    "# Rule review", "",
+    "Generated from the model. Each rule is one sentence and the examples a search found for it.",
+    "Approve a rule if the sentence and the examples say what the product should do; otherwise",
+    "propose the wording you want. Nothing here needs Lean.", "",
+    s!"{count (· matches ReviewStatus.approved _)} approved, {count (· matches ReviewStatus.stale _)} need a new look, " ++
+      s!"{count (· matches ReviewStatus.editRequested _ _)} with new wording requested, {count (· matches ReviewStatus.unreviewed)} not reviewed.", "",
+    "To record a review, add an entry to the reviews file (`tribrach.rule-reviews.v1`) with the rule,",
+    "the stamp shown under it, your name and `\"verdict\": \"approved\"`, or `\"verdict\": \"edit\"` with",
+    "`\"proposed\"`: the sentence you want. A stamp changes whenever the rule's examples or wording do,",
+    "so an approval always covers exactly what you saw.", ""] ++ body)
+
+def reviewCardJson (reviews : List RuleReview) (c : Card m) : Json :=
+  let st := S.statusOf reviews c
+  Json.mkObj ([("rule", Json.str c.rule.name), ("plain", Json.str c.rule.plain), ("stamp", Json.str (S.stamp c)),
+    ("status", Json.str st.name)] ++ st.fields)
+
+def reviewJson (reviews : List RuleReview) : Json :=
+  Json.mkObj [("format", "tribrach.rule-review.v1"),
+    ("cards", Json.arr (S.cards.map (S.reviewCardJson reviews)).toArray)]
+
+/-- `--review REVIEWS.json [--write PATH | --check PATH | --json] [--require-approved]`:
+the review page against a reviews file (a missing file means no reviews).
+`--require-approved` exits 1 unless every card is approved at its current
+stamp, so CI can hold a change until its rules are signed off. -/
+def reviewMain (args : List String) : IO UInt32 := do
+  let requireAll := args.contains "--require-approved"
+  let args := args.filter (· != "--require-approved")
+  let some path := args.head? | IO.eprintln "usage: cards --review REVIEWS.json [--write PATH | --check PATH | --json] [--require-approved]"; return 2
+  let reviews ← if ← System.FilePath.pathExists path then
+      match Json.parse (← IO.FS.readFile path) >>= readReviews with
+      | .ok rs => pure rs
+      | .error e => IO.eprintln s!"TR0701 {path} isn't a tribrach.rule-reviews.v1 file: {e}; Lean: Tribrach.Cards.readReviews; fix: see schema/rule-reviews.schema.json"; return 2
+    else pure []
+  let unknown := reviews.filter (fun r => !S.rules.any (·.name == r.rule))
+  for r in unknown do IO.eprintln s!"warning: {path} reviews \"{r.rule}\", which isn't a rule"
+  let text := S.renderReview reviews
+  let code ← match args.tail with
+    | ["--write", out] => IO.FS.writeFile out text; IO.println s!"wrote {out}"; pure 0
+    | ["--check", out] =>
+      if (← IO.FS.readFile out) == text then IO.println s!"{out} is up to date"; pure 0
+      else IO.println s!"{out} is out of date; run `lake exe cards --review {path} --write {out}`"; pure 1
+    | ["--json"] => IO.println (S.reviewJson reviews).pretty; pure 0
+    | _ => IO.print text; pure 0
+  if code != 0 then return code
+  if requireAll then
+    let open_ := S.cards.filter (fun c => !(S.statusOf reviews c matches ReviewStatus.approved _))
+    if !open_.isEmpty then
+      IO.eprintln s!"{open_.length} rule(s) not approved at their current stamp: {", ".intercalate (open_.map (·.rule.name))}"
+      return 1
+  return 0
+
+end Setup
+
+namespace Setup
+
+variable (S : Setup m)
+
 /-- A command line for a project's cards:
 
 - no arguments prints the page;
 - `--write PATH` writes it;
 - `--check PATH` fails if the file is out of date;
-- `--json` prints the JSON instead.
+- `--json` prints the JSON instead;
+- `--review REVIEWS.json …` is the review page (`reviewMain`).
 
 Every mode fails if the model breaks a rule, a rule is vacuous, or a
 fixture's findings changed. -/
@@ -455,6 +623,7 @@ def main (args : List String) : IO UInt32 := do
     return 1
   let text := S.render
   match args with
+  | "--review" :: rest => S.reviewMain rest
   | ["--write", path] =>
     IO.FS.writeFile path text
     IO.println s!"wrote {path}"
