@@ -85,6 +85,14 @@ def pack_issue(res, evidence):
                 text = " ".join(str(c.get(k, "")) for k in ("headline", "statement", "subject")).lower()
                 if any(n.lower() in text for n in names):
                     rules.append(slim(c))
+    # One line per rule: where variants share a name (the design that races
+    # and the one that doesn't), keep the weakest, which is the one broken.
+    rank = lambda r: LEVELS.index(r.get("level")) if r.get("level") in LEVELS else len(LEVELS)
+    weakest = {}
+    for r in rules:
+        if name_of(r) not in weakest or rank(r) < rank(weakest[name_of(r)]):
+            weakest[name_of(r)] = r
+    rules = list(weakest.values())
     keep = ("verdict", "outcome", "confidence", "reason", "evidence", "atOnce", "model")
     return {"kind": "issue", "triage": {k: res[k] for k in keep if k in res}, "rules": rules}
 
@@ -180,7 +188,8 @@ def why_issue(data, n):
         out += ["", f"It reproduces when operations run at once ({race['variant']}):", ""]
         out += [f"{i}. {s}" for i, s in enumerate(race["trace"], 1)] + [f"{len(race['trace']) + 1}. ends there: {race['problem']}"]
     for r in data.get("rules", []):
-        out += ["", f"Rule it breaks: **{name_of(r)}** ({r.get('level')}, {r.get('source')})"]
+        variant = f"{r['subject']}: " if r.get("subject") else ""
+        out += ["", f"Rule it breaks: **{name_of(r)}** ({variant}{r.get('level')}, {r.get('source')})"]
     return out
 
 
