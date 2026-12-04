@@ -1,5 +1,6 @@
 # Core runs issue triage (actions/issue-triage) on its own issues labelled
-# `demo:triage`, against the to-do model in examples/feedback-triage, so the
+# `demo:triage`, against the to-do model in examples/feedback-triage (and
+# `demo:triage-race`, against examples/payment-retry), so the
 # action is tested where it is used. Real issues are never triaged.
 name: Issue triage demo
 
@@ -25,3 +26,16 @@ jobs:
         with:
           project: examples/feedback-triage
           rules-url: https://github.com/tribrach-dev/tribrach/blob/main/examples/feedback-triage/RULES.md
+
+  # Issues labelled `demo:triage-race` are read against examples/payment-retry
+  # (a retried payment charged twice), so the digest shows the race, its fix
+  # and the rules it breaks.
+  triage-race:
+    if: contains(github.event.issue.labels.*.name, 'demo:triage-race')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./actions/issue-triage
+        with:
+          project: examples/payment-retry
+          evidence: report

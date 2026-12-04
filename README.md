@@ -184,7 +184,8 @@ jobs:
 
 Core runs the PR check on `examples/booking-race` and issue triage on its
 own issues labelled `demo:triage` (the to-do model in
-`examples/feedback-triage`). `actions/test.sh` runs both actions' scripts on
+`examples/feedback-triage`) and `demo:triage-race` (the double charge in
+`examples/payment-retry`). `actions/test.sh` runs both actions' scripts on
 fixtures in CI, with a bug, a malformed report, an issue with no report, a
 race (payment-retry's double charge, with its steps, fix and broken rule),
 weaker and revised claims, and a merge whose rule and breaking change come
