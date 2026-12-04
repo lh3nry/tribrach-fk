@@ -128,7 +128,11 @@ on the pull request and on its base, and compares them. It writes the job
 summary, an annotation per changed claim, and one comment it keeps up to
 date: each rule that lost evidence, in plain words, with the shortest
 failing case and what to do, and whose approval it needs if the project has
-an owners file. It fails on weaker or refuted evidence by default.
+an owners file. It fails on weaker or refuted evidence by default. With
+`sides: auto`, a pull request that merges branches (two changes that each
+pass alone) also gets a table of each failing claim on the base, on each
+merged branch alone and together, naming which pull request brought the
+rule and which changed what it runs against.
 
 ```yaml
 on: pull_request
@@ -183,7 +187,8 @@ own issues labelled `demo:triage` (the to-do model in
 `examples/feedback-triage`). `actions/test.sh` runs both actions' scripts on
 fixtures in CI, with a bug, a malformed report, an issue with no report, a
 race (payment-retry's double charge, with its steps, fix and broken rule),
-and weaker and revised claims. `examples/event-feed/pr/comment.md` is the
+weaker and revised claims, and a merge whose rule and breaking change come
+from different sides. `examples/event-feed/pr/comment.md` is the
 comment the PR check posts on a pull request that adds a racing design.
 
 The reusable workflow `.github/workflows/evidence-check.yml` does the same

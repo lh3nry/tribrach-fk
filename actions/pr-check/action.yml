@@ -20,6 +20,7 @@
 #         - uses: tribrach-dev/tribrach/actions/pr-check@<commit>
 #           with:
 #             project: path/to/lean/project   # has a `report` executable
+#             sides: auto                     # optional: on a merge, which branch brought what
 #
 # Only shell steps and the `gh` CLI that runners ship with. On a pull request
 # from a fork the token can't comment, so only the summary and annotations
@@ -40,6 +41,12 @@ inputs:
   fail-on:
     description: Changes that fail the check, comma-separated (refuted, weaker, revised, removed, …).
     default: weaker,refuted
+  sides:
+    description: >-
+      "auto" to also report each branch merged into the pull request alone:
+      the parents of its newest merge commit, each named by its pull request
+      when it is one. Builds the report once per parent.
+    default: ""
   comment:
     description: Post or update a comment on the pull request ("true" or "false").
     default: "true"
@@ -102,6 +109,34 @@ runs:
         cat "$RUNNER_TEMP/comment.md" >> "$GITHUB_STEP_SUMMARY"
         python3 "$GITHUB_ACTION_PATH/annotate.py" "$RUNNER_TEMP/diff.json" "$FAIL_ON"
         echo "status=$status" >> "$GITHUB_OUTPUT"
+    - name: Which side brought what
+      if: inputs.sides == 'auto' && steps.diff.outputs.status != '0'
+      shell: bash
+      env:
+        PROJECT: ${{ inputs.project }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        BASE: ${{ github.event.pull_request.base.sha }}
+        GH_TOKEN: ${{ inputs.token }}
+        REPO: ${{ github.repository }}
+      run: |
+        export PATH="$HOME/.elan/bin:$PATH"
+        merge=$(git rev-list --merges --max-count=1 "$BASE..HEAD")
+        if [ -z "$merge" ]; then echo "No merge commit in this pull request."; exit 0; fi
+        args=()
+        i=0
+        for p in $(git rev-list --parents -n 1 "$merge" | cut -d' ' -f2-); do
+          i=$((i + 1))
+          label=$(gh api "repos/$REPO/commits/$p/pulls" --jq '.[0].number // empty' 2>/dev/null || true)
+          label=${label:+#$label}
+          label=${label:-${p:0:7}}
+          git worktree add --detach "$RUNNER_TEMP/side$i" "$p"
+          if (cd "$RUNNER_TEMP/side$i/$PROJECT" && lake build report && lake exe report --json > "$RUNNER_TEMP/side$i.json"); then
+            args+=("$label=$RUNNER_TEMP/side$i.json")
+          fi
+        done
+        python3 "$GITHUB_ACTION_PATH/sides.py" "$RUNNER_TEMP/diff.json" "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/head.json" "$FAIL_ON" "${args[@]}" > "$RUNNER_TEMP/sides.md"
+        cat "$RUNNER_TEMP/sides.md" >> "$RUNNER_TEMP/comment.md"
+        cat "$RUNNER_TEMP/sides.md" >> "$GITHUB_STEP_SUMMARY"
     - name: Comment on the pull request
       if: inputs.comment == 'true' && github.event.pull_request.head.repo.full_name == github.repository
       shell: bash
