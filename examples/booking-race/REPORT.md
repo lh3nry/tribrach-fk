@@ -26,9 +26,9 @@ Overall: **refuted** (the weakest claim decides). 1 proved, 4 checked, 1 refuted
 **Read, then write: no race between concurrent operations**: counterexample
 
 1. start from 1 taken, 1 sold
-1. `book` (1): reads the seats taken
-1. `cancel` (2): gives back a seat and a ticket
-1. `book` (1): writes 2 taken and sells a ticket
+1. `book`: reads the seats taken
+1. `cancel`: gives back a seat and a ticket
+1. `book`: writes 2 taken and sells a ticket
 1. ends in 2 taken, 1 sold: breaks "every ticket has a seat"
 
 Fix: Write the new count only if it is still what was read, and read again otherwise (a conditional write).

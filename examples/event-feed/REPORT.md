@@ -19,11 +19,11 @@ Overall: **refuted** (the weakest claim decides). 3 checked, 1 refuted.
 **Sequence: no race between concurrent operations**: counterexample
 
 1. start from entries none, consumer at 0 having seen none
-1. `append` (1): takes the next number
-1. `append` (2): takes the next number
-1. `append` (2): inserts entry 2 and commits
-1. `read` (3): reads the entries after its cursor
-1. `append` (1): inserts entry 1 and commits
+1. first `append`: takes the next number
+1. second `append`: takes the next number
+1. second `append`: inserts entry 2 and commits
+1. `read`: reads the entries after its cursor
+1. first `append`: inserts entry 1 and commits
 1. ends in entries 1, 2, consumer at 2 having seen 2: breaks "the consumer never passes an entry"
 
 Fix: Take the number from a counter row updated in the writer's transaction (UPDATE … RETURNING), so the next writer waits for the commit and entries commit in number order.
