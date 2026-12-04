@@ -8,7 +8,9 @@
 #  - a double charge in a ```json block is a bug that reproduces at once,
 #    with the race's steps, its fix and the rule it breaks; rules from
 #    another project don't match;
-#  - a diff where a claim got weaker annotates an error, a revision a notice.
+#  - a diff where a claim got weaker annotates an error, a revision a notice;
+#  - on a merge, the claim's level on each side alone, and which side
+#    brought the rule; a side that breaks it alone is named.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d)
@@ -71,4 +73,23 @@ JSON
 out=$(python3 "$root/actions/pr-check/annotate.py" "$tmp/diff.json" weaker,refuted)
 expect "$(echo "$out" | grep -c '^::error')" 1 "a weaker claim annotates an error"
 expect "$(echo "$out" | grep -c '^::notice')" 1 "a revised claim annotates a notice"
+# A merge: the rule arrives on one side, the other side passes alone, and
+# together the rule is refuted.
+claim() { printf '{"sections": [{"name": "Running at the same time", "claims": [{"subject": "Locked", "contract": "bank.transfer", "statement": "Locked: no race", "headline": "Balances stay non-negative", "level": "%s"}]}]}' "$1"; }
+echo '{"sections": []}' > "$tmp/base.json"
+claim checked > "$tmp/rule.json"
+echo '{"sections": []}' > "$tmp/ops.json"
+claim refuted > "$tmp/both.json"
+echo '{"entries": [{"key": "contract:bank.transfer", "changes": ["refuted"]}]}' > "$tmp/mdiff.json"
+python3 "$root/actions/pr-check/sides.py" "$tmp/mdiff.json" "$tmp/base.json" "$tmp/both.json" weaker,refuted \
+  "#22=$tmp/rule.json" "#28=$tmp/ops.json" > "$tmp/sides.md"
+has "| Balances stay non-negative | absent | checked | absent | refuted |" "$tmp/sides.md" "a merge shows the claim on each side"
+has "The rule came from #22; #28 changes what it runs against" "$tmp/sides.md" "and says which side brought what"
+claim refuted > "$tmp/ops.json"
+python3 "$root/actions/pr-check/sides.py" "$tmp/mdiff.json" "$tmp/base.json" "$tmp/both.json" weaker,refuted \
+  "#22=$tmp/rule.json" "#28=$tmp/ops.json" > "$tmp/sides.md"
+has "Already refuted on #28 alone" "$tmp/sides.md" "a side that breaks it alone is named"
+python3 "$root/actions/pr-check/sides.py" "$tmp/mdiff.json" "$tmp/base.json" "$tmp/both.json" revised \
+  "#22=$tmp/rule.json" > "$tmp/sides.md"
+expect "$(cat "$tmp/sides.md")" "" "nothing named in fail-on, no section"
 rm -rf "$tmp"
