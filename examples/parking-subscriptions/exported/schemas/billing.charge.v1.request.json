@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/parking-subscriptions/schemas/billing.charge.v1.request.json",
+  "title": "billing.charge v1 request",
+  "description": "Generated from examples/parking-subscriptions/Billing.lean.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["agreementId", "renewalId", "amount", "currency", "mandateId"],
+  "properties": {
+    "agreementId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "amount": {
+      "description": "Minor units (cents), as a decimal string.",
+      "type": "string",
+      "pattern": "^(0|-?[1-9][0-9]*)$",
+      "x-tribrach": { "minimum": 1, "maximum": 100000 }
+    },
+    "currency": { "enum": ["CAD", "USD"] },
+    "mandateId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "renewalId": {
+      "description": "Idempotency key: one per agreement and month; retries send the same one.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    }
+  }
+}

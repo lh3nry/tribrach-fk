@@ -1,0 +1,299 @@
+{
+  "format": "tribrach.exchanges.v1",
+  "contract": "billing.charge",
+  "version": 1,
+  "cases": [
+    {
+      "id": "first-charge",
+      "given": { "card": "approve", "earlier": [], "mandate": "active", "nextChargeId": "ch-501" },
+      "request": {
+        "agreementId": "agr-1001",
+        "amount": "4500",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "status": 200,
+      "calls": [],
+      "response": { "amount": "4500", "chargeId": "ch-501", "result": "charged" }
+    },
+    {
+      "id": "at-the-limit",
+      "given": { "card": "approve", "earlier": [], "mandate": "active", "nextChargeId": "ch-501" },
+      "request": {
+        "agreementId": "agr-1001",
+        "amount": "100000",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "status": 200,
+      "calls": [],
+      "response": { "amount": "100000", "chargeId": "ch-501", "result": "charged" }
+    },
+    {
+      "id": "retry-returns-first-charge",
+      "given": {
+        "card": "approve",
+        "earlier": [
+          {
+            "request": {
+              "agreementId": "agr-1001",
+              "amount": "4500",
+              "currency": "CAD",
+              "mandateId": "mdt-77",
+              "renewalId": "agr-1001-2026-12"
+            },
+            "response": { "amount": "4500", "chargeId": "ch-501", "result": "charged" }
+          }
+        ],
+        "mandate": "active",
+        "nextChargeId": "ch-502"
+      },
+      "request": {
+        "agreementId": "agr-1001",
+        "amount": "4500",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "status": 200,
+      "calls": [],
+      "response": { "amount": "4500", "chargeId": "ch-501", "result": "charged" }
+    },
+    {
+      "id": "renewal-id-reused",
+      "given": {
+        "card": "approve",
+        "earlier": [
+          {
+            "request": {
+              "agreementId": "agr-1001",
+              "amount": "4500",
+              "currency": "CAD",
+              "mandateId": "mdt-77",
+              "renewalId": "agr-1001-2026-12"
+            },
+            "response": { "amount": "4500", "chargeId": "ch-501", "result": "charged" }
+          }
+        ],
+        "mandate": "active",
+        "nextChargeId": "ch-502"
+      },
+      "request": {
+        "agreementId": "agr-1001",
+        "amount": "9000",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "status": 200,
+      "calls": [],
+      "response": { "reason": "renewal id already used", "result": "refused" }
+    },
+    {
+      "id": "next-month",
+      "given": {
+        "card": "approve",
+        "earlier": [
+          {
+            "request": {
+              "agreementId": "agr-1001",
+              "amount": "4500",
+              "currency": "CAD",
+              "mandateId": "mdt-77",
+              "renewalId": "agr-1001-2026-12"
+            },
+            "response": { "amount": "4500", "chargeId": "ch-501", "result": "charged" }
+          }
+        ],
+        "mandate": "active",
+        "nextChargeId": "ch-502"
+      },
+      "request": {
+        "agreementId": "agr-1001",
+        "amount": "4500",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2027-01"
+      },
+      "status": 200,
+      "calls": [],
+      "response": { "amount": "4500", "chargeId": "ch-502", "result": "charged" }
+    },
+    {
+      "id": "card-declined",
+      "given": { "card": "decline", "earlier": [], "mandate": "active", "nextChargeId": "ch-501" },
+      "request": {
+        "agreementId": "agr-1001",
+        "amount": "4500",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "status": 200,
+      "calls": [],
+      "response": { "reason": "card declined", "result": "declined" }
+    },
+    {
+      "id": "retry-after-decline",
+      "given": {
+        "card": "decline",
+        "earlier": [
+          {
+            "request": {
+              "agreementId": "agr-1001",
+              "amount": "4500",
+              "currency": "CAD",
+              "mandateId": "mdt-77",
+              "renewalId": "agr-1001-2026-12"
+            },
+            "response": { "reason": "card declined", "result": "declined" }
+          }
+        ],
+        "mandate": "active",
+        "nextChargeId": "ch-501"
+      },
+      "request": {
+        "agreementId": "agr-1001",
+        "amount": "4500",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "status": 200,
+      "calls": [],
+      "response": { "reason": "card declined", "result": "declined" }
+    },
+    {
+      "id": "consent-withdrawn",
+      "given": { "card": "approve", "earlier": [], "mandate": "withdrawn", "nextChargeId": "ch-501" },
+      "request": {
+        "agreementId": "agr-1001",
+        "amount": "4500",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "status": 200,
+      "calls": [],
+      "response": { "reason": "no consent", "result": "refused" }
+    },
+    {
+      "id": "agreement-cancelled",
+      "given": { "card": "approve", "earlier": [], "mandate": "cancelled", "nextChargeId": "ch-501" },
+      "request": {
+        "agreementId": "agr-1001",
+        "amount": "4500",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "status": 200,
+      "calls": [],
+      "response": { "reason": "agreement cancelled", "result": "refused" }
+    },
+    {
+      "id": "retry-after-cancel",
+      "given": {
+        "card": "approve",
+        "earlier": [
+          {
+            "request": {
+              "agreementId": "agr-1001",
+              "amount": "4500",
+              "currency": "CAD",
+              "mandateId": "mdt-77",
+              "renewalId": "agr-1001-2026-12"
+            },
+            "response": { "amount": "4500", "chargeId": "ch-501", "result": "charged" }
+          }
+        ],
+        "mandate": "cancelled",
+        "nextChargeId": "ch-502"
+      },
+      "request": {
+        "agreementId": "agr-1001",
+        "amount": "4500",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "status": 200,
+      "calls": [],
+      "response": { "amount": "4500", "chargeId": "ch-501", "result": "charged" }
+    },
+    {
+      "id": "zero",
+      "given": { "card": "approve", "earlier": [], "mandate": "active", "nextChargeId": "ch-501" },
+      "request": {
+        "agreementId": "agr-1001",
+        "amount": "0",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "status": 400,
+      "calls": []
+    },
+    {
+      "id": "over-the-limit",
+      "given": { "card": "approve", "earlier": [], "mandate": "active", "nextChargeId": "ch-501" },
+      "request": {
+        "agreementId": "agr-1001",
+        "amount": "100001",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "status": 400,
+      "calls": []
+    },
+    {
+      "id": "amount-as-number",
+      "given": { "card": "approve", "earlier": [], "mandate": "active", "nextChargeId": "ch-501" },
+      "request": {
+        "agreementId": "agr-1001",
+        "amount": 4500,
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "status": 400,
+      "calls": []
+    },
+    {
+      "id": "no-renewal-id",
+      "given": { "card": "approve", "earlier": [], "mandate": "active", "nextChargeId": "ch-501" },
+      "request": { "agreementId": "agr-1001", "amount": "4500", "currency": "CAD", "mandateId": "mdt-77" },
+      "status": 400,
+      "calls": []
+    },
+    {
+      "id": "uppercase-renewal-id",
+      "given": { "card": "approve", "earlier": [], "mandate": "active", "nextChargeId": "ch-501" },
+      "request": {
+        "agreementId": "agr-1001",
+        "amount": "4500",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "AGR-1001-2026-12"
+      },
+      "status": 400,
+      "calls": []
+    },
+    {
+      "id": "unknown-currency",
+      "given": { "card": "approve", "earlier": [], "mandate": "active", "nextChargeId": "ch-501" },
+      "request": {
+        "agreementId": "agr-1001",
+        "amount": "4500",
+        "currency": "EUR",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "status": 400,
+      "calls": []
+    }
+  ]
+}
