@@ -127,10 +127,11 @@ json.dump(d, open(sys.argv[1] + "/rw-head.json", "w"))
 PY2
 (cd "$root/examples/payment-retry" && lake exe report diff "$tmp/rw-base.json" "$tmp/rw-head.json" --json) > "$tmp/rw-diff.json" || true
 echo '[]' > "$tmp/rw-open.json"
-python3 "$rw" plan "$tmp/rw-diff.json" "$tmp/rw-head.json" "$tmp/rw-open.json" > "$tmp/rw-plan.json"
+python3 "$rw" plan "$tmp/rw-diff.json" "$tmp/rw-head.json" "$tmp/rw-open.json" --baseline evidence/release.json > "$tmp/rw-plan.json"
 expect "$(python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); print(len(p["open"]), len(p["update"]), len(p["close"]))' "$tmp/rw-plan.json")" "1 0 0" "a refuted claim opens one issue"
+expect "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["open"][0]["title"])' "$tmp/rw-plan.json")" "Regression: One key is charged at most once (when operations run at once) is refuted since evidence/release.json" "titled by the claim's headline and the baseline"
 python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["open"][0]["body"])' "$tmp/rw-plan.json" > "$tmp/rw-body.md"
-has "was checked at the baseline and is refuted now" "$tmp/rw-body.md" "it says what changed"
+has "was checked in .evidence/release.json. and is refuted now" "$tmp/rw-body.md" "it says what changed"
 has "Claim the key before charging" "$tmp/rw-body.md" "with the fix"
 has "tribrach-regression:" "$tmp/rw-body.md" "and a marker to find it again"
 python3 -c 'import json,sys; b=json.load(open(sys.argv[1]))["open"][0]["body"]; print(json.dumps([{"number": 7, "body": b}, {"number": 9, "body": "a person'"'"'s issue"}]))' "$tmp/rw-plan.json" > "$tmp/rw-open.json"
@@ -146,5 +147,12 @@ expect "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["o
 sed 's/"verdict":"code-bug"/"verdict":"cannot-reproduce"/' "$tmp/rw-triage.jsonl" > "$tmp/rw-triage-back.jsonl"
 python3 "$rw" plan "$tmp/rw-same.json" "$tmp/rw-base.json" "$tmp/rw-open.json" --reports "$root/examples/payment-retry/reports.json" --triage "$tmp/rw-triage-back.jsonl" > "$tmp/rw-plan.json"
 expect "$(python3 -c 'import json,sys; print([o["title"] for o in json.load(open(sys.argv[1]))["open"]])' "$tmp/rw-plan.json")" "['Regression: fixed bug charged-twice is back']" "a report that loses its verdict opens a fixed-bug-is-back issue"
+python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["open"][0]["body"])' "$tmp/rw-plan.json" > "$tmp/rw-back.md"
+expect "$(python3 - "$tmp/rw-back.md" <<'PY2'
+import re, sys
+line = next(l for l in open(sys.argv[1]) if "Triage says:" in l)
+print(bool(re.search(r"as `cannot-reproduce`\. Triage says: .+[.!?]$", line.strip())))
+PY2
+)" True "the triage reason is its own sentence"
 
 rm -rf "$tmp"
