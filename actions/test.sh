@@ -11,7 +11,12 @@
 #  - a diff where a claim got weaker annotates an error, a revision a notice;
 #  - on a merge, the claim's level on each side alone, and which side
 #    brought the rule; a side that breaks it alone is named; the sides are
-#    the pull request's own merge parents, not GitHub's synthetic merge.
+#    the pull request's own merge parents, not GitHub's synthetic merge;
+#  - regression-watch opens, updates and closes issues, and spots a fixed
+#    bug that is back;
+#  - `/tribrach` commands answer from the bot's own data block; a forged
+#    block, a bot's comment, an unknown command and plain text get no answer
+#    from the data.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d)
@@ -154,5 +159,48 @@ line = next(l for l in open(sys.argv[1]) if "Triage says:" in l)
 print(bool(re.search(r"as `cannot-reproduce`\. Triage says: .+[.!?]$", line.strip())))
 PY2
 )" True "the triage reason is its own sentence"
+
+# Conversation: `/tribrach` commands answered from the data block the checks
+# leave in their comments, and only from the bot's own comments.
+cv="$root/actions/converse/converse.py"
+data=$(python3 "$cv" pack pr "$tmp/rw-diff.json" "$tmp/rw-head.json")
+echo "$data" > "$tmp/cv-block.md"
+has "Ask me in a comment" "$tmp/cv-block.md" "the check's comment says how to ask"
+ask() { # ask COMMAND AUTHOR [COMMENTER_TYPE]
+  python3 - "$tmp" "$1" "$2" "${3:-User}" "$data" <<'PY2'
+import json, sys
+tmp, text, author, kind, data = sys.argv[1:]
+json.dump({"issue": {"number": 5, "pull_request": {}}, "comment": {"body": text, "user": {"login": "visitor", "type": kind}}},
+          open(tmp + "/cv-event.json", "w"))
+json.dump([{"user": {"login": author}, "body": "## Tribrach evidence check\n\n" + data}], open(tmp + "/cv-comments.json", "w"))
+PY2
+  python3 "$cv" answer "$tmp/cv-event.json" "$tmp/cv-comments.json" > "$tmp/cv-reply.md"
+}
+ask "Thanks! /tribrach why" "github-actions[bot]"
+has "is refuted here" "$tmp/cv-reply.md" "/tribrach why says what changed"
+has "first .charge.: claims the key" "$tmp/cv-reply.md" "with the shortest way it breaks"
+has "Ask me in a comment: ./tribrach why." "$tmp/cv-reply.md" "and reminds which commands there are"
+ask "/tribrach fix" "github-actions[bot]"
+has "Claim the key before charging" "$tmp/cv-reply.md" "/tribrach fix gives the fix"
+ask "/tribrach rules" "github-actions[bot]"
+has "| Unique key | refuted | yes |" "$tmp/cv-reply.md" "/tribrach rules lists rules weakest first, marking what changed"
+ask "/tribrach why 9" "github-actions[bot]"
+has "There is no rule 9" "$tmp/cv-reply.md" "a rule number out of range says so"
+ask "/tribrach deploy; rm -rf /" "github-actions[bot]"
+has "I don't know that command" "$tmp/cv-reply.md" "an unknown command gets the help"
+if grep -q "deploy\|rm -rf" "$tmp/cv-reply.md"; then echo "FAIL the comment's own text was echoed"; exit 1; fi
+echo "ok   and the comment's own text is never echoed"
+ask "/tribrach why" "mallory"
+has "No Tribrach check has run" "$tmp/cv-reply.md" "a data block in someone else's comment is ignored"
+ask "/tribrach why" "github-actions[bot]" Bot
+expect "$(cat "$tmp/cv-reply.md")" "" "a bot's comment gets no answer"
+ask "why did this fail?" "github-actions[bot]"
+expect "$(cat "$tmp/cv-reply.md")" "" "a comment without a command gets no answer"
+data=$(python3 "$cv" pack issue "$tmp/race/triage.jsonl" "$tmp/race/evidence.json")
+ask "/tribrach why" "github-actions[bot]"
+has "Triage says \*\*bug\*\*" "$tmp/cv-reply.md" "on an issue, /tribrach why gives triage's verdict"
+has "second .charge.: finds none" "$tmp/cv-reply.md" "with the race's steps"
+ask "/tribrach fix" "github-actions[bot]"
+has "unique index" "$tmp/cv-reply.md" "and /tribrach fix its fix"
 
 rm -rf "$tmp"

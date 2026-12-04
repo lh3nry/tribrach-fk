@@ -100,6 +100,8 @@ runs:
         fi
         python3 "$GITHUB_ACTION_PATH/issue.py" digest "$out" --rules-url "$RULES_URL" --evidence "$evidence"
         cat "$out/digest.md" >> "$GITHUB_STEP_SUMMARY"
+        # A hidden data block, so `/tribrach why` can answer from this run (actions/converse).
+        printf '\n%s\n' "$(python3 "$GITHUB_ACTION_PATH/../converse/converse.py" pack issue "$out/triage.jsonl" "$evidence")" >> "$out/digest.md"
         echo "outcome=$(cat "$out/outcome")" >> "$GITHUB_OUTPUT"
     - name: Post or update the digest
       if: steps.triage.outputs.outcome != ''

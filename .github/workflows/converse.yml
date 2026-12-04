@@ -1,0 +1,22 @@
+# Core answers `/tribrach` commands (actions/converse) on its own pull
+# requests and issues, from the data block the PR check and issue triage
+# leave in their comments. It runs the default branch's copy of the action
+# and builds nothing, so a comment from anyone is safe to answer.
+name: Conversation
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  answer:
+    if: contains(github.event.comment.body, '/tribrach') && github.event.comment.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./actions/converse
