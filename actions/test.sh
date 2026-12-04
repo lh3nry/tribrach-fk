@@ -200,6 +200,8 @@ data=$(python3 "$cv" pack issue "$tmp/race/triage.jsonl" "$tmp/race/evidence.jso
 ask "/tribrach why" "github-actions[bot]"
 has "Triage says \*\*bug\*\*" "$tmp/cv-reply.md" "on an issue, /tribrach why gives triage's verdict"
 has "second .charge.: finds none" "$tmp/cv-reply.md" "with the race's steps"
+expect "$(grep -c "Rule it breaks" "$tmp/cv-reply.md")" 1 "and the broken rule once, as the variant that races"
+has "(Check then insert: refuted" "$tmp/cv-reply.md" "named by that variant"
 ask "/tribrach fix" "github-actions[bot]"
 has "unique index" "$tmp/cv-reply.md" "and /tribrach fix its fix"
 
