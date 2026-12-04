@@ -10,7 +10,8 @@
 #    another project don't match;
 #  - a diff where a claim got weaker annotates an error, a revision a notice;
 #  - on a merge, the claim's level on each side alone, and which side
-#    brought the rule; a side that breaks it alone is named.
+#    brought the rule; a side that breaks it alone is named; the sides are
+#    the pull request's own merge parents, not GitHub's synthetic merge.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d)
@@ -92,4 +93,17 @@ has "Already refuted on #28 alone" "$tmp/sides.md" "a side that breaks it alone 
 python3 "$root/actions/pr-check/sides.py" "$tmp/mdiff.json" "$tmp/base.json" "$tmp/both.json" revised \
   "#22=$tmp/rule.json" > "$tmp/sides.md"
 expect "$(cat "$tmp/sides.md")" "" "nothing named in fail-on, no section"
+# Which merge: the pull request's own merge commit, not GitHub's synthetic
+# merge of the pull request into a base that moved on.
+g() { git -C "$tmp/repo" -c user.name=t -c user.email=t@example.com "$@"; }
+mkdir "$tmp/repo" && g init -q -b main && g commit -q --allow-empty -m base
+base=$(g rev-parse HEAD)
+g checkout -q -b rule && g commit -q --allow-empty -m "add the rule" && rule=$(g rev-parse HEAD)
+g checkout -q -b ops "$base" && g commit -q --allow-empty -m "add an operation" && ops=$(g rev-parse HEAD)
+g checkout -q rule && g merge -q --no-ff ops -m "Merge ops into rule" && head=$(g rev-parse HEAD)
+g checkout -q main && g commit -q --allow-empty -m "main moves on" && g merge -q --no-ff "$head" -m synthetic
+parents=$(cd "$tmp/repo" && sh "$root/actions/pr-check/merge-parents.sh" "$base" "$head" | paste -sd' ' -)
+expect "$parents" "$rule $ops" "the sides are the pull request's own merge parents"
+parents=$(cd "$tmp/repo" && sh "$root/actions/pr-check/merge-parents.sh" "$base" "$rule")
+expect "$parents" "" "a pull request with no merge commit has no sides"
 rm -rf "$tmp"
