@@ -84,6 +84,10 @@ builds. Good places to start:
 - `rule-conflicts`: two business rules that can't both hold (a refund
   window and "no refunds after settlement"), found from the rules before
   any code exists, and the fixed rule set that passes;
+- `parking-subscriptions`: a monthly parking agreement billed through a
+  bank. A renewal that reads then charges is charged twice by a retry, or
+  after a cancellation or a withdrawal of consent; a locked agreement fixes
+  all three, each with a generated bug story;
 - `booking-race`: a race found by interleaving search, and the report built
   from proofs, cards and searches;
 - `event-feed`: exact reproduction. The search finds the shortest
