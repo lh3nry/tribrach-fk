@@ -96,6 +96,7 @@ def readThenWrite : Steps model where
     | .cancel, _ => "gives back a seat and a ticket"
     | _, none => "done"
   expectProblem := true
+  fix := some "Write the new count only if it is still what was read, and read again otherwise (a conditional write)."
 
 def conditionalWrite : Steps model where
   name := "Conditional write"

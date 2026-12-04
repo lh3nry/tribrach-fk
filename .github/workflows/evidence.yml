@@ -1,0 +1,17 @@
+# Core runs its own evidence check on the booking-race example, as any
+# project would call it.
+name: Evidence
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  booking-race:
+    uses: ./.github/workflows/evidence-check.yml
+    with:
+      project: examples/booking-race
+      owners: tests/owners/valid/layered.json

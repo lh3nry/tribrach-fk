@@ -31,4 +31,6 @@ Overall: **refuted** (the weakest claim decides). 1 proved, 4 checked, 1 refuted
 1. `book` (1): writes 2 taken and sells a ticket
 1. ends in 2 taken, 1 sold: breaks "every ticket has a seat"
 
+Fix: Write the new count only if it is still what was read, and read again otherwise (a conditional write).
+
 Levels, weakest to strongest: refuted, unknown, assumed, observed, tested, checked (every case within a stated scope), proved (a Lean theorem).

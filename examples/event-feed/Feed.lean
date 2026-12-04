@@ -127,6 +127,7 @@ def sequence : Steps model where
     | _, none, _ => none
   showStep := takeStep
   expectProblem := true
+  fix := some "Take the number from a counter row updated in the writer's transaction (UPDATE … RETURNING), so the next writer waits for the commit and entries commit in number order."
 
 /-- The locked counter: taking a number locks the row until commit. -/
 def lockedCounter : Steps model where

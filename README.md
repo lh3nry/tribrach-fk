@@ -93,6 +93,32 @@ lake env lean --run tools/TableCases.lean   # one of the conformance checks
 `max`, with each operation proved and any sequence of operations proved for free
 by `Tribrach.Model.run_preserves`.
 
+## On pull requests
+
+`.github/workflows/evidence-check.yml` is a reusable workflow that builds a
+project's evidence report on a pull request and on its base, and compares
+them. It writes the job summary and keeps one comment on the pull request:
+each rule that lost evidence, in plain words, with the shortest failing case
+and what to do, and whose approval it needs if the project has an owners
+file. It fails on weaker or refuted evidence by default. It uses only
+GitHub's own actions and the `gh` CLI, and needs no app or service:
+
+```yaml
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  evidence:
+    uses: tribrach-dev/tribrach/.github/workflows/evidence-check.yml@<commit>
+    with:
+      project: path/to/lean/project   # has a `report` executable
+      owners: OWNERS.json             # optional
+```
+
+Core runs it on `examples/booking-race`. `examples/event-feed/pr/comment.md`
+is the comment it posts on a pull request that adds a racing design.
+
 ## Licence
 
 Apache-2.0, with no paid edition. See [LICENSE](LICENSE), [NOTICE](NOTICE),

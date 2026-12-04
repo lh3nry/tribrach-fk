@@ -26,4 +26,6 @@ Overall: **refuted** (the weakest claim decides). 3 checked, 1 refuted.
 1. `append` (1): inserts entry 1 and commits
 1. ends in entries 1, 2, consumer at 2 having seen 2: breaks "the consumer never passes an entry"
 
+Fix: Take the number from a counter row updated in the writer's transaction (UPDATE … RETURNING), so the next writer waits for the commit and entries commit in number order.
+
 Levels, weakest to strongest: refuted, unknown, assumed, observed, tested, checked (every case within a stated scope), proved (a Lean theorem).

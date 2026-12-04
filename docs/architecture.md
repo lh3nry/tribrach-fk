@@ -312,8 +312,16 @@ claim that moves from one contract to another is still removed and added.
 Rule cards and interleaving variants can name a contract (`Cards.Rule` and
 `Steps` have an optional `contract`), and `ofCards` and `ofRaces` then tie
 their claims to it.
+A new claim that is refuted is `refuted` as well as `added`, so a pull
+request can't bring in a counterexample unnoticed.
 `diff_reports_weaker` proves that every shared claim that got weaker has an
-entry saying so. `--fail-on weaker,refuted` makes it exit 1, so CI decides
+entry saying so. `--comment` writes the pull request comment
+(`renderComment`): for each change an owner should approve, the claim in
+plain words, what changed, the shortest failing case (its `trace`), and
+what to do: the claim's `fix` when a refutation has one (`Steps.fix` for a
+racing design), otherwise advice for the kind of change. Lean names stay
+out of it. `.github/workflows/evidence-check.yml` runs all of this on a
+pull request as a reusable workflow. `--fail-on weaker,refuted` makes it exit 1, so CI decides
 what blocks.
 
 An owners file (`tribrach.owners.v1`, `schema/owners.schema.json`) says who
