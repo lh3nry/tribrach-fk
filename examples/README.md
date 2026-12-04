@@ -12,6 +12,7 @@ they never contain code or data from a real application.
 | [feedback-triage](feedback-triage) | Replaying user feedback against the model to sort code bugs from spec questions |
 | [rule-cards](rule-cards) | The smallest use of the rule cards library: a two-seat booking model, its rules and seeded bugs, and the generated page |
 | [booking-race](booking-race) | Interleaving search: two bookings started together find a race in "read, then write", and a conditional write closes it; plus the verification report built from proofs, cards and searches |
+| [event-feed](event-feed) | Exact reproduction: the shortest interleaving in which a feed's consumer skips an entry, replayed step by step on PostgreSQL by tribrach-data, and a locked counter (steps that wait on a lock) that fixes it; [REPRO.md](event-feed/REPRO.md) is the bug story |
 | [data-flow](data-flow) | The logic layer: asking "does personal data reach telemetry?" and getting checked, plain-English why trees |
 | [third-party-instrument](third-party-instrument) | An outside package owning links through its `tribrach-package.toml`, and the diagnostics for missing and conflicting owners |
 | [capture-schema](capture-schema) | Describing the capture format in Lean and generating `schema/capture.schema.json` from it, with the Lean checker run on the goldens |

@@ -18,6 +18,13 @@ so the first trace it finds is a shortest one. It reports:
 * **Not serialisable:** all the operations finished in a state that no
   order of running them one at a time gives.
 * **Doesn't finish:** an operation took more steps than the bound.
+* **Stuck:** operations are still running, but every one of them waits
+  (on a lock another holds): a deadlock.
+
+A step can wait (`Steps.waits`): while it waits, the search doesn't run
+it, as a database holds a statement that needs a row lock another
+transaction has. Waiting costs no steps, so a lock doesn't read as an
+operation that never finishes.
 
 A "no" is complete within the stated bound: every start state the cards
 search reaches, every choice of up to `width` concurrent operations, and
@@ -48,6 +55,10 @@ structure Steps (m : Model) where
   next : m.Op → Local → m.State → Option (Local × m.State)
   /-- What the next step does, for traces. -/
   showStep : m.Op → Local → String
+  /-- Whether the operation's next step has to wait in this state, for
+  example for a lock another operation holds. A waiting step isn't run
+  until the state lets it. -/
+  waits : m.Op → Local → m.State → Bool := fun _ _ _ => false
   /-- Whether the search should find a problem. A planted race says `true`;
   CI fails if the search disagrees. -/
   expectProblem : Bool := false
@@ -71,11 +82,13 @@ inductive RaceKind where
   | invariant (name : String)
   | notSerialisable
   | doesNotFinish
+  | stuck
 
 def RaceKind.text : RaceKind → String
   | .invariant n => s!"breaks \"{n}\""
   | .notSerialisable => "ends in a state no one-at-a-time order gives"
   | .doesNotFinish => "doesn't finish within the step bound"
+  | .stuck => "stops with every running operation waiting on another"
 
 /-- A shortest trace that shows a problem. -/
 structure Race (m : Model) where
@@ -134,6 +147,9 @@ def problemAt (s : m.State) (ops : List m.Op) (sit : Sit V) : Option RaceKind :=
   | some inv => some (.invariant inv.1)
   | none =>
     if sit.2.any (fun p => p.1.isSome && p.2 > C.maxSteps) then some .doesNotFinish
+    else if sit.2.any (·.1.isSome) && (ops.zip sit.2).all (fun (o, p) => match p.1 with
+        | some l => V.waits o l sit.1
+        | none => true) then some .stuck
     else if sit.2.all (·.1.isNone) && !(S.serialOutcomes s ops).any (S.same sit.1) then
       some .notSerialisable
     else none
@@ -143,6 +159,7 @@ def successors (ops : List m.Op) (sit : Sit V) : List (Sit V × Nat × String) :
   (List.range ops.length).filterMap fun k =>
     match ops[k]?, sit.2[k]? with
     | some o, some (some l, n) =>
+      if V.waits o l sit.1 then none else
       let label := V.showStep o l
       match V.next o l sit.1 with
       | some (l', s') => some ((s', sit.2.set k (some l', n + 1)), k, label)
