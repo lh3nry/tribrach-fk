@@ -348,6 +348,7 @@ def check_exports():
     docs = [
         ("export-formats/exported/counter.manifest.json", manifest_problems, json.loads((out / "counter.manifest.json").read_text())),
         ("export-formats/exported/counter.vectors.json", vectors_problems, json.loads((out / "counter.vectors.json").read_text())),
+        ("export-formats/exported/counter.all.vectors.json", vectors_problems, json.loads((out / "counter.all.vectors.json").read_text())),
         ("export-formats/exported/tribrach.graph.json", graph_problems, json.loads((out / "tribrach.graph.json").read_text())),
         *[(f"parking-postgres/exported/{n}", check, json.loads((ROOT / "examples" / "parking-postgres" / "exported" / n).read_text()))
           for n, check in (("parking.manifest.json", manifest_problems), ("parking.vectors.json", vectors_problems),
@@ -439,7 +440,8 @@ def main():
     for path in sys.argv[1:]:
         doc = json.loads(pathlib.Path(path).read_text())
         check = {"tribrach.evidence-diff.v1": schema_only(EVIDENCE_DIFF), "tribrach.readiness.v1": readiness_problems,
-                 "tribrach.readiness-spec.v1": readiness_spec_problems}.get(doc.get("format"), evidence_problems)
+                 "tribrach.readiness-spec.v1": readiness_spec_problems,
+                 "tribrach.vectors.v1": vectors_problems}.get(doc.get("format"), evidence_problems)
         errs = check(doc)
         print(f"{'ok  ' if not errs else 'FAIL'} {path}{' (' + errs[0] + ')' if errs else ''}")
         failed |= bool(errs)

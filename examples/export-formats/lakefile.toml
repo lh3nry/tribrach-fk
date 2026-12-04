@@ -1,5 +1,5 @@
 name = "export-formats"
-defaultTargets = ["CounterExport"]
+defaultTargets = ["CounterExport", "oracle"]
 
 # The bounded counter model comes from the counter example.
 [[require]]
@@ -9,3 +9,8 @@ path = "../counter"
 # Compiling this module writes exported/ (see #tribrach_export).
 [[lean_lib]]
 name = "CounterExport"
+
+# Fresh vectors on demand: `lake exe oracle --seed N` or `--exhaustive`.
+[[lean_exe]]
+name = "oracle"
+root = "Oracle"

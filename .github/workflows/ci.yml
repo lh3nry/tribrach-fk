@@ -71,6 +71,13 @@ jobs:
               echo "::endgroup::"
             fi
           done
+      - name: Live oracle vectors (a new seed every run) follow the vectors format
+        run: |
+          cd examples/export-formats
+          echo "seed ${{ github.run_id }}"
+          lake exe oracle --seed ${{ github.run_id }} --out "$RUNNER_TEMP/oracle.vectors.json"
+          cd ../..
+          python tools/check_captures.py "$RUNNER_TEMP/oracle.vectors.json"
       - name: A printed report and its diff follow the evidence schemas
         run: |
           cd examples/booking-race
