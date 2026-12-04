@@ -17,7 +17,8 @@ triage "$tmp/bug"
 python3 "$root/actions/issue-triage/issue.py" digest "$tmp/bug" > /dev/null
 expect "$(cat "$tmp/bug/outcome")" bug "a duplicate-id report is a bug"
 expect "$(head -1 "$tmp/bug/labels")" triage:bug "its first label"
-grep -q 'Replay (test case)' "$tmp/bug/digest.md" && echo "ok   its digest carries the replay"
+has() { if grep -q "$1" "$2"; then echo "ok   $3"; else echo "FAIL $3"; exit 1; fi; }
+has 'Replay (test case)' "$tmp/bug/digest.md" "its digest carries the replay"
 
 python3 - "$fixture" "$tmp" <<'PY'
 import json, sys
@@ -31,6 +32,7 @@ python3 "$root/actions/issue-triage/issue.py" pull "$tmp/bad.json" "$tmp/bad" --
 triage "$tmp/bad"
 python3 "$root/actions/issue-triage/issue.py" digest "$tmp/bad" > /dev/null
 expect "$(cat "$tmp/bad/outcome")" need-info "a report that isn't JSON needs info"
+has "isn't valid JSON (line 1" "$tmp/bad/digest.md" "its digest says where the JSON breaks"
 python3 "$root/actions/issue-triage/issue.py" pull "$tmp/none.json" "$tmp/none" > /dev/null
 expect "$(cat "$tmp/none/reports.json")" "[]" "an issue with no report is skipped"
 

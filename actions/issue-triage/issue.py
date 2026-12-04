@@ -33,22 +33,23 @@ def section(body, heading):
 
 
 def envelope(issue, model):
-    """The issue's report as a tribrach.report.v1 envelope, or None."""
+    """The issue's report as a tribrach.report.v1 envelope, or None, and
+    why the report can't be read (or None)."""
     body = issue.get("body") or ""
     m = re.search(r"```tribrach-report\s*\n(.*?)\n```", body, re.S)
     if not m:
-        return None
+        return None, None
     env = {"format": "tribrach.report.v1", "id": f"github-issue-{issue['number']}",
            "source": {"service": "github-issue", "ref": str(issue["number"]), "url": issue["html_url"]}}
     try:
         payload = json.loads(m.group(1))
-    except json.JSONDecodeError:
-        payload = None
-    if not isinstance(payload, dict):
+        why = None if isinstance(payload, dict) else "the attached report is JSON, but not an object"
+    except json.JSONDecodeError as e:
+        payload, why = None, f"the attached report isn't valid JSON (line {e.lineno}, column {e.colno}: {e.msg.lower()})"
+    if why:
         # Triage says malformed: an envelope with no operations to replay.
         env["model"] = model or "unknown"
-        env["note"] = "the attached report is not a JSON object"
-        return env
+        return env, why
     env["model"] = payload.get("model") or model or "unknown"
     for key in REPORT_KEYS:
         if key in payload:
@@ -59,13 +60,14 @@ def envelope(issue, model):
     note = section(body, "What happened?")
     if note:
         env["note"] = note
-    return env
+    return env, None
 
 
 def pull(event, out, model):
     issue = json.loads(pathlib.Path(event).read_text())["issue"]
-    env = envelope(issue, model)
+    env, why = envelope(issue, model)
     out.mkdir(parents=True, exist_ok=True)
+    (out / "unreadable").write_text(why or "")
     (out / "reports.json").write_text(json.dumps([env] if env else [], indent=2) + "\n")
     print("report found" if env else "no report attached")
 
@@ -74,6 +76,9 @@ def digest(out, rules_url):
     rep = json.loads((out / "reports.json").read_text())[0]
     res = next(json.loads(l) for l in (out / "triage.jsonl").read_text().splitlines() if l.startswith("{"))
     verdict = res["verdict"]
+    unreadable = (out / "unreadable").read_text() if (out / "unreadable").exists() else ""
+    # Say what was wrong with the text itself, not what triage made of the gap.
+    evidence = [unreadable] if verdict == "malformed" and unreadable else res["evidence"]
     lines = [
         MARKER,
         f"**Tribrach triage: {res['outcome']}** ({res['confidence']['level']} confidence;"
@@ -81,7 +86,7 @@ def digest(out, rules_url):
         "",
         NEXT.get(verdict, ""),
         "",
-        *[f"- {e}" for e in res["evidence"]],
+        *[f"- {e}" for e in evidence],
         "",
         "Counted signals: " + (", ".join(f"{g['name'].replace('-', ' ')} {g['count']}"
                                         for g in res["confidence"]["signals"]) or "none"),
