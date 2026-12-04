@@ -1,4 +1,4 @@
-# [bug] the app's state breaks the unique-id rule
+# [bug] the app's state breaks "the unique-id rule"
 
 Would create: github-issue
 Verdict: code-bug, high confidence
@@ -9,7 +9,7 @@ Group: code-bug-afe0a465eb1e262e
 
 ## Evidence
 
-- the app's state breaks the unique-id rule
+- the app's state breaks "the unique-id rule"
 
 ## Replay
 

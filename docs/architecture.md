@@ -589,8 +589,9 @@ Example: `examples/feedback-triage`.
   model version and stamp, and the privacy labels the user saw.
 - `tribrach.triage.v1`, one result per report from `triage --json`
   (`schema/triage.schema.json`). It gives the verdict, the outcome, the
-  confidence and its signals, the reason and evidence,
-  the source passed through, and a `group` key shared by duplicate reports.
+  confidence and its signals, the reason and evidence (a code bug lists
+  every rule the app's state breaks, each name in quotes, one per line of
+  evidence; a model gap lists each missing piece), the source passed through, and a `group` key shared by duplicate reports.
 
 Adapters for particular services, and the routing of verdicts to issue
 trackers, product boards and replies, live outside the core. A routing file
