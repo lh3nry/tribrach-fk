@@ -1,0 +1,126 @@
+# Tribrach regression watch: compare the project's evidence with a baseline
+# (such as the last release's report, committed in the repository) and keep
+# one issue per claim that got weaker or refuted. Each issue carries the
+# shortest failing case, the fix and the owners, is updated on every run, and
+# is closed with a comment once the claim is back to its baseline level.
+# With `reports`, it also replays closed bug reports and opens an issue when
+# a fixed bug is back.
+#
+#   on:
+#     push:
+#       branches: [main]
+#     schedule:
+#       - cron: "17 6 * * *"
+#     workflow_dispatch:
+#   permissions:
+#     contents: read
+#     issues: write
+#   jobs:
+#     watch:
+#       runs-on: ubuntu-latest
+#       steps:
+#         - uses: actions/checkout@v4
+#         - uses: tribrach-dev/tribrach/actions/regression-watch@<commit>
+#           with:
+#             project: path/to/lean/project       # has a `report` executable
+#             baseline: evidence/release.json     # tribrach.evidence.v1
+#             reports: triage/closed-reports.json # optional; needs a `triage` executable
+#
+# Only shell steps, Python and the `gh` CLI that runners ship with.
+name: Tribrach regression watch
+description: Keep one issue per Tribrach claim that is weaker than its baseline, and per fixed bug that is back.
+branding:
+  icon: alert-triangle
+  color: orange
+
+inputs:
+  project:
+    description: The Lake project (relative to the repository root) with a `report` executable.
+    default: "."
+  baseline:
+    description: The evidence report to compare with (tribrach.evidence.v1), relative to the repository root.
+    required: true
+  owners:
+    description: An owners file (tribrach.owners.v1), relative to the repository root. Optional.
+    default: ""
+  fail-on:
+    description: Changes that open an issue, comma-separated.
+    default: weaker,refuted
+  reports:
+    description: >-
+      Closed bug reports (a JSON array of tribrach.report.v1, each with the
+      verdict it should get in `triage`), relative to the repository root.
+      Optional; replayed with the project's `triage` executable.
+    default: ""
+  label:
+    description: The label that marks the issues this action keeps.
+    default: regression
+  token:
+    description: Token for the issues.
+    default: ${{ github.token }}
+
+outputs:
+  regressions:
+    description: How many issues are open after this run.
+    value: ${{ steps.plan.outputs.count }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install elan
+      shell: bash
+      run: |
+        if ! command -v lake > /dev/null; then
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+        fi
+    - name: Report and compare with the baseline
+      shell: bash
+      env:
+        PROJECT: ${{ inputs.project }}
+        BASELINE: ${{ inputs.baseline }}
+        OWNERS: ${{ inputs.owners }}
+        REPORTS: ${{ inputs.reports }}
+      run: |
+        export PATH="$HOME/.elan/bin:$PATH"
+        out="$RUNNER_TEMP/regression-watch"
+        mkdir -p "$out"
+        cd "$PROJECT"
+        lake build report
+        lake exe report --json --commit "$GITHUB_SHA" > "$out/head.json"
+        owners=()
+        if [ -n "$OWNERS" ]; then owners=(--owners "$GITHUB_WORKSPACE/$OWNERS"); fi
+        lake exe report diff "$GITHUB_WORKSPACE/$BASELINE" "$out/head.json" --json "${owners[@]}" > "$out/diff.json" || true
+        lake exe report diff "$GITHUB_WORKSPACE/$BASELINE" "$out/head.json" "${owners[@]}" >> "$GITHUB_STEP_SUMMARY" || true
+        if [ -n "$REPORTS" ]; then
+          lake build triage
+          lake exe triage --json "$GITHUB_WORKSPACE/$REPORTS" > "$out/triage.jsonl" || true
+        fi
+    - name: Plan the issues
+      id: plan
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        REPO: ${{ github.repository }}
+        LABEL: ${{ inputs.label }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        REPORTS: ${{ inputs.reports }}
+        RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        out="$RUNNER_TEMP/regression-watch"
+        gh api "repos/$REPO/issues?state=open&labels=$LABEL&per_page=100" --paginate \
+          --jq '[.[] | select(.pull_request == null) | {number, body}]' | python3 -c 'import json,sys; print(json.dumps([i for l in sys.stdin for i in json.loads(l)]))' > "$out/open.json"
+        extra=()
+        if [ -n "$REPORTS" ]; then extra=(--reports "$GITHUB_WORKSPACE/$REPORTS" --triage "$out/triage.jsonl"); fi
+        python3 "$GITHUB_ACTION_PATH/regress.py" plan "$out/diff.json" "$out/head.json" "$out/open.json" \
+          --fail-on "$FAIL_ON" --run "$RUN" "${extra[@]}" > "$out/plan.json"
+        python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); print("count=%d" % (len(p["open"]) + len(p["update"])))' "$out/plan.json" >> "$GITHUB_OUTPUT"
+    - name: Open, update and close issues
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        REPO: ${{ github.repository }}
+        LABEL: ${{ inputs.label }}
+      run: |
+        gh api "repos/$REPO/labels" -f name="$LABEL" -f color=d93f0b > /dev/null 2>&1 || true
+        python3 "$GITHUB_ACTION_PATH/regress.py" apply "$RUNNER_TEMP/regression-watch/plan.json" "$REPO" "$LABEL"
