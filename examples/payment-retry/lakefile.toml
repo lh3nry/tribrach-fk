@@ -1,5 +1,5 @@
 name = "payment-retry"
-defaultTargets = ["Charge", "cards", "report", "repro"]
+defaultTargets = ["Charge", "cards", "report", "repro", "triage"]
 
 [[require]]
 name = "tribrach"
@@ -19,3 +19,7 @@ root = "Report"
 [[lean_exe]]
 name = "repro"
 root = "Repro"
+
+[[lean_exe]]
+name = "triage"
+root = "ChargeTriage"

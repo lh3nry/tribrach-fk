@@ -548,6 +548,17 @@ replay, an expectation given, reports with the same trace, and so on) with
 their counts. `need-info` is always low; otherwise three or more signals are
 high, two medium, fewer low.
 
+A one-at-a-time replay can't explain a report whose operations raced. With
+`Tribrach.TriageRaces`, a project that has ways of running
+(`Cards.Concurrency`) gives triage a second look: for a report that replays
+as cannot-reproduce or code-bug, it searches every interleaving of the
+report's operations from the report's start, on each way of running. If an
+interleaving ends in the state the user saw, or breaks a rule the user's
+state breaks too, the report is a code bug that **reproduces when run at
+once**: the result's `atOnce` gives the way of running, the shortest trace
+and its fix, and `reproduces-at-once` counts as a signal. Example:
+`examples/payment-retry` (`lake exe triage`).
+
 A project supplies a `Subject` for its `Model`:
 
 - the model version;

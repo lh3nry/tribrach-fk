@@ -29,7 +29,26 @@ lake build
 lake exe cards            # the rule cards and the interleaving search (RULES.md)
 lake exe report           # the verification report (REPORT.md); --json for tribrach.evidence.v1
 lake exe repro            # the bug story (REPRO.md)
+lake exe triage reports.json  # user reports, replayed one at a time and at once
 ```
+
+## Triage, run at once
+
+`lake exe triage reports.json` triages user reports against this model
+(`ChargeTriage.lean`). A one-at-a-time replay only says the double charge
+breaks a rule; the second look (`Tribrach.TriageRaces`) runs the report's
+operations at once and finds that check then insert reproduces it, with the
+shortest trace and the fix:
+
+```
+ok   charged-twice: bug, high confidence (code-bug: reproduces when run at once (Check then insert): breaks "one key is charged at most once")
+       first `charge`: looks the key up
+       second `charge`: looks the key up
+       ...
+```
+
+A retry that returned the earlier charge stays cannot-reproduce: the race
+ends in two charges, not the one the user saw.
 
 `check.sh` fails if a page is out of date, if check then insert stops
 showing the race, or if the unique key starts showing one.

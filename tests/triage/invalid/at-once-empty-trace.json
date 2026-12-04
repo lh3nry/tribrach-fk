@@ -1,0 +1,47 @@
+{
+  "atOnce": {
+    "fix": "Give the charge's key a unique index and claim the key first (INSERT \u2026 ON CONFLICT DO NOTHING), so a second copy of the request waits for the first one's commit and then returns its charge.",
+    "problem": "breaks \"one key is charged at most once\"",
+    "trace": [],
+    "variant": "Check then insert"
+  },
+  "confidence": {
+    "level": "high",
+    "signals": [
+      {
+        "count": 1,
+        "name": "same-model-version"
+      },
+      {
+        "count": 2,
+        "name": "operations-replayed"
+      },
+      {
+        "count": 1,
+        "name": "rules-broken"
+      },
+      {
+        "count": 1,
+        "name": "places-differ-from-model"
+      },
+      {
+        "count": 1,
+        "name": "expectation-given"
+      },
+      {
+        "count": 4,
+        "name": "reproduces-at-once"
+      }
+    ]
+  },
+  "evidence": [
+    "reproduces when run at once (Check then insert): breaks \"one key is charged at most once\""
+  ],
+  "format": "tribrach.triage.v1",
+  "group": "code-bug-9eb8850fa34864d4",
+  "model": "payment-retry.v1",
+  "outcome": "bug",
+  "reason": "reproduces when run at once (Check then insert): breaks \"one key is charged at most once\"",
+  "report": "charged-twice",
+  "verdict": "code-bug"
+}
