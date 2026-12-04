@@ -2,7 +2,7 @@
 everything in tests/<kind>/invalid must fail, for captures, feedback reports,
 triage results, manifests, vectors, exchanges, version cases,
 evidence reports, owners files, store plans, store runs, fill cases, readiness specs and
-readiness assessments. Evidence reports, diffs and readiness assessments named on
+readiness assessments and kernels. Evidence reports, diffs and readiness assessments named on
 the command line are checked too
 (python tools/check_captures.py REPORT.json). Also checks the committed outputs of
 the feedback-sources and export-formats examples against their schemas."""
@@ -47,6 +47,7 @@ SCHEMAS = {
         "readiness-spec.schema.json",
         "readiness.schema.json",
         "rule-reviews.schema.json",
+        "kernel.schema.json",
     )
 }
 REGISTRY = Registry().with_resources(
@@ -82,6 +83,7 @@ FINDINGS = validator("findings.schema.json")
 FINDING_COUNTS = validator("finding-counts.schema.json")
 READINESS_SPEC = validator("readiness-spec.schema.json")
 READINESS = validator("readiness.schema.json")
+KERNEL = validator("kernel.schema.json")
 
 
 def problems(capture):
@@ -307,6 +309,19 @@ def readiness_problems(doc):
     return errs
 
 
+def kernel_problems(doc):
+    """The schema, then what Tribrach.Kernel checks: well formed (typeErrors),
+    and each case's output is what the body gives (disagreements)."""
+    errs = [e.message for e in KERNEL.iter_errors(doc)]
+    if errs:
+        return errs
+    from conformance import k_disagreements, k_type_errors
+    errs = k_type_errors(doc)
+    if errs:
+        return errs
+    return [f"case {i} disagrees with the body" for i in k_disagreements(doc)]
+
+
 def schema_only(v):
     return lambda doc: [e.message for e in v.iter_errors(doc)]
 
@@ -406,6 +421,12 @@ def check_exports():
         ("conformance/fill.json", fill_cases_problems, json.loads((ROOT / "tests" / "conformance" / "fill.json").read_text())),
         ("parking-postgres/exported/parking.fills.json", fill_cases_problems,
          json.loads((ROOT / "examples" / "parking-postgres" / "exported" / "parking.fills.json").read_text())),
+        *[(f"conformance/kernels.json {k['id']}", kernel_problems, k)
+          for k in json.loads((ROOT / "tests" / "conformance" / "kernels.json").read_text())["kernels"]],
+        *[(f"conformance/kernels.json malformed {c['id']} (schema only)", schema_only(KERNEL), c["kernel"])
+          for c in json.loads((ROOT / "tests" / "conformance" / "kernels.json").read_text())["malformed"]],
+        *[(f"{p.parent.parent.parent.name}/exported/kernels/{p.name}", kernel_problems, json.loads(p.read_text()))
+          for p in sorted((ROOT / "examples").glob("*/exported/kernels/*.json"))],
         ("conformance/replay.json vectors", vectors_problems, json.loads((ROOT / "tests" / "conformance" / "replay.json").read_text())["vectors"]),
     ]
     for name, check, doc in docs:
@@ -437,6 +458,7 @@ def main():
     failed |= check_goldens("finding-counts", schema_only(FINDING_COUNTS))
     failed |= check_goldens("readiness-specs", readiness_spec_problems)
     failed |= check_goldens("readiness", readiness_problems)
+    failed |= check_goldens("kernels", kernel_problems)
     for path in sys.argv[1:]:
         doc = json.loads(pathlib.Path(path).read_text())
         check = {"tribrach.evidence-diff.v1": schema_only(EVIDENCE_DIFF), "tribrach.readiness.v1": readiness_problems,

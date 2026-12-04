@@ -127,7 +127,8 @@ formats the same way by passing `tests/conformance` (see its README);
   step on the whole domain; when the domain holds every valid state, the
   tests are as strong as the proof there.
 - **Annotations:** `//tribrach:link <LeanName>`, `//tribrach:pure`,
-  `//tribrach:stamp <hex>`; one grammar for every language with `//` line
+  `//tribrach:stamp <hex>`, `//tribrach:step <lock|read|write|unlock>` (a
+  host function that performs one step of a kernel's shell); one grammar for every language with `//` line
   comments, and no space after the `//`, like `//go:` directives.
 - **Export on build:** `#tribrach_export bundle` writes the files while Lean
   compiles the module holding it. Lake recompiles that module whenever
@@ -198,6 +199,26 @@ formats the same way by passing `tests/conformance` (see its README);
   the old reader turns the new one into the old one, and that the old
   reader refuses a message with no old form. Written by
   `Wire.versionsFile` from `Wire.versionCases`.
+- **Kernels** (`tribrach.kernel.v1`, `schema/kernel.schema.json`): a pure
+  decision (`Tribrach.Kernel`) as a small typed expression over records,
+  enums, tagged unions and optionals: field access, scalar `eq`, `and`,
+  `not`, `if`, case tests (`is`), `val` of a `some`, and constructors. No
+  loops, recursion or arithmetic. A project proves
+  `eval env body = encode (model inputs)` for every input and exports the
+  types, parameters, result, body and cases computed from the model. An
+  instrument prints the body as host code (refusing a kernel
+  `Kernel.typeErrors` rejects) and replays the cases against what it
+  printed, so the printer is tested though not proved. Everything around
+  the decision (reads, locks, transactions, the network) is the host's
+  shell. A kernel may also export its `shell`: the order the host must
+  call its steps in (`lock`, `read`, `decide`, `write`, `unlock`) and the
+  Lean race search or proof that shows the order is safe, for an
+  instrument to check in host code at build time: host functions marked
+  `//tribrach:step` must be called around the printed kernel in that
+  order. Core never prints host
+  code. `tests/conformance/kernels.json` (`tools/KernelCases.lean`) holds
+  kernels using every form, and malformed ones an instrument must refuse.
+  Example: `examples/parking-subscriptions` (`BillingKernel.lean`).
 - **Claims** (planned next): which properties are proved, which are tested,
   and by what.
 

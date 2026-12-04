@@ -42,7 +42,7 @@ def parse_annotation(line):
         return None
     words = split_args(body[len(PREFIX):].rstrip())
     name, args = (words[0], words[1:]) if words and not body[len(PREFIX):].startswith((" ", "\t")) else ("", words)
-    arity = {"link": 1, "stamp": 1, "pure": 0}
+    arity = {"link": 1, "stamp": 1, "pure": 0, "step": 1}
     if name not in arity:
         return {"error": "unknown-directive"}
     if len(args) < arity[name]:
@@ -55,6 +55,10 @@ def parse_annotation(line):
         if not STAMP.match(args[0]):
             return {"error": "bad-stamp"}
         return {"directive": "stamp", "stamp": args[0]}
+    if name == "step":
+        if args[0] not in ("lock", "read", "write", "unlock"):
+            return {"error": "bad-step"}
+        return {"directive": "step", "step": args[0]}
     return {"directive": "pure"}
 
 
@@ -1113,6 +1117,202 @@ def finding_verdict(f, count):
     return "unknown"
 
 
+# Kernels (tribrach.kernel.v1): eval and typeErrors in Tribrach.Kernel.
+
+NONE = {"none": None}
+
+
+def k_field(v, f):
+    if "tag" in v:
+        for n, x in v["fields"]:
+            if n == f:
+                return x
+    return NONE
+
+
+def k_tag(v):
+    if "tag" in v:
+        return v["tag"]
+    return "none" if "none" in v else "some" if "some" in v else ""
+
+
+def k_scalar_eq(a, b):
+    for k in ("int", "str", "bool"):
+        if k in a and k in b:
+            return a[k] == b[k]
+    return False
+
+
+def k_true(v):
+    return v.get("bool") is True
+
+
+def k_eval(env, e):
+    """What an expression means: eval in Tribrach.Kernel."""
+    if "var" in e:
+        return env.get(e["var"], NONE)
+    for k in ("int", "str", "bool"):
+        if k in e:
+            return {k: e[k]}
+    if "get" in e:
+        return k_field(k_eval(env, e["get"]), e["field"])
+    if "eq" in e:
+        return {"bool": k_scalar_eq(k_eval(env, e["eq"][0]), k_eval(env, e["eq"][1]))}
+    if "and" in e:
+        return {"bool": k_true(k_eval(env, e["and"][0])) and k_true(k_eval(env, e["and"][1]))}
+    if "not" in e:
+        return {"bool": not k_true(k_eval(env, e["not"]))}
+    if "if" in e:
+        return k_eval(env, e["then"] if k_true(k_eval(env, e["if"])) else e["else"])
+    if "is" in e:
+        return {"bool": k_tag(k_eval(env, e["is"])) == e["tag"]}
+    if "val" in e:
+        v = k_eval(env, e["val"])
+        return v["some"] if "some" in v else NONE
+    if "mk" in e:
+        return {"tag": e["tag"], "fields": [[n, k_eval(env, x)] for n, x in e["fields"]]}
+    raise ValueError(f"unknown expression {e}")
+
+
+def k_disagreements(k):
+    """Indexes of the cases whose output the body doesn't give."""
+    return [i for i, c in enumerate(k["cases"]) if not same(k_eval(dict(c["inputs"]), k["body"]), c["output"])]
+
+
+def k_decl_name(d):
+    return d.get("record") or d.get("enum") or d.get("union")
+
+
+def k_render(t):
+    if isinstance(t, str):
+        return t
+    return t["named"] if "named" in t else "opt " + k_render(t["opt"])
+
+
+def k_fields_match(want, got):
+    return len(want) == len(got) and all(f["name"] == n and f["type"] == t for f, (n, t) in zip(want, got))
+
+
+class KernelTypeError(Exception):
+    pass
+
+
+def k_infer(decls, params, e):
+    by = {}
+    for d in decls:
+        by.setdefault(k_decl_name(d), d)  # the first, as List.find? does
+
+    def infer(e):
+        if "var" in e:
+            p = next((p for p in params if p["name"] == e["var"]), None)
+            if p is None:
+                raise KernelTypeError(f"unknown parameter {e['var']}")
+            return p["type"]
+        for k in ("int", "str", "bool"):
+            if k in e:
+                return k
+        if "get" in e:
+            t, f = infer(e["get"]), e["field"]
+            d = by.get(t["named"]) if isinstance(t, dict) and "named" in t else None
+            if d is None or "record" not in d:
+                raise KernelTypeError(f"get {f} needs a record, not {k_render(t)}")
+            fd = next((x for x in d["fields"] if x["name"] == f), None)
+            if fd is None:
+                raise KernelTypeError(f"{t['named']} has no field {f}")
+            return fd["type"]
+        if "eq" in e:
+            ta, tb = infer(e["eq"][0]), infer(e["eq"][1])
+            if ta in ("int", "str", "bool") and ta == tb:
+                return "bool"
+            raise KernelTypeError(f"eq compares two values of one scalar type, not {k_render(ta)} and {k_render(tb)}")
+        if "and" in e:
+            if infer(e["and"][0]) == "bool" and infer(e["and"][1]) == "bool":
+                return "bool"
+            raise KernelTypeError("and needs two bools")
+        if "not" in e:
+            if infer(e["not"]) == "bool":
+                return "bool"
+            raise KernelTypeError("not needs a bool")
+        if "if" in e:
+            if infer(e["if"]) != "bool":
+                raise KernelTypeError("if needs a bool condition")
+            tt, te = infer(e["then"]), infer(e["else"])
+            if tt == te:
+                return tt
+            raise KernelTypeError(f"if branches differ: {k_render(tt)} and {k_render(te)}")
+        if "is" in e:
+            t, tag = infer(e["is"]), e["tag"]
+            if isinstance(t, dict) and "opt" in t:
+                if tag in ("none", "some"):
+                    return "bool"
+                raise KernelTypeError(f"an optional is none or some, not {tag}")
+            d = by.get(t["named"]) if isinstance(t, dict) and "named" in t else None
+            if d is not None and "enum" in d:
+                if tag in d["cases"]:
+                    return "bool"
+                raise KernelTypeError(f"{t['named']} has no case {tag}")
+            if d is not None and "union" in d:
+                if any(c["tag"] == tag for c in d["cases"]):
+                    return "bool"
+                raise KernelTypeError(f"{t['named']} has no case {tag}")
+            raise KernelTypeError(f"is {tag} needs an enum, union or optional, not {k_render(t)}")
+        if "val" in e:
+            t = infer(e["val"])
+            if isinstance(t, dict) and "opt" in t:
+                return t["opt"]
+            raise KernelTypeError(f"val needs an optional, not {k_render(t)}")
+        if "mk" in e:
+            got = [(n, infer(x)) for n, x in e["fields"]]
+            d, tag = by.get(e["mk"]), e["tag"]
+            ok = False
+            if d is not None and "record" in d:
+                ok = tag == "" and k_fields_match(d["fields"], got)
+            elif d is not None and "enum" in d:
+                ok = tag in d["cases"] and not got
+            elif d is not None and "union" in d:
+                c = next((c for c in d["cases"] if c["tag"] == tag), None)
+                ok = c is not None and k_fields_match(c["fields"], got)
+            if ok:
+                return {"named": e["mk"]}
+            raise KernelTypeError(f"mk {e['mk']} {tag}: no such case, or its fields differ")
+        raise KernelTypeError(f"unknown expression {e}")
+
+    return infer(e)
+
+
+def k_type_errors(k):
+    """Kernel.typeErrors: why the kernel can't be printed."""
+    names = [k_decl_name(d) for d in k["decls"]]
+    pnames = [p["name"] for p in k["params"]]
+
+    def ty_ok(t):
+        if isinstance(t, dict):
+            return t["named"] in names if "named" in t else ty_ok(t["opt"])
+        return True
+
+    field_tys = []
+    for d in k["decls"]:
+        if "record" in d:
+            field_tys += [f["type"] for f in d["fields"]]
+        if "union" in d:
+            field_tys += [f["type"] for c in d["cases"] for f in c["fields"]]
+    errs = [f"{n} is declared twice" for n in dict.fromkeys(n for n in names if names.count(n) > 1)]
+    errs += [f"parameter {n} appears twice" for n in dict.fromkeys(n for n in pnames if pnames.count(n) > 1)]
+    errs += [f"unknown type {k_render(t)}" for t in field_tys + [p["type"] for p in k["params"]] + [k["result"]] if not ty_ok(t)]
+    if "shell" in k:
+        steps = k["shell"]["steps"]
+        errs += [f"unknown shell step {st['step']}" for st in steps if st["step"] not in ("lock", "read", "decide", "write", "unlock")]
+        if sum(st["step"] == "decide" for st in steps) != 1:
+            errs.append("a shell calls the kernel (decide) exactly once")
+    try:
+        t = k_infer(k["decls"], k["params"], k["body"])
+        if t != k["result"]:
+            errs.append(f"the body is {k_render(t)}, not {k_render(k['result'])}")
+    except KernelTypeError as e:
+        errs.append(str(e))
+    return errs
+
+
 def report(label, got, want):
     ok = got == want
     print(f"{'ok  ' if ok else 'FAIL'} {label}")
@@ -1213,6 +1413,12 @@ def main():
     rd = json.loads((CASES / "readiness.json").read_text())
     for c in rd["cases"]:
         failed |= report(f"readiness: {c['id']}", readiness(c["spec"], c["reports"]), c["expect"])
+    kn = json.loads((CASES / "kernels.json").read_text())
+    for k in kn["kernels"] + [json.loads(p.read_text()) for p in sorted((ROOT / "examples").glob("*/exported/kernels/*.json"))]:
+        failed |= report(f"kernels: {k['id']} is well formed", k_type_errors(k), [])
+        failed |= report(f"kernels: {k['id']} gives each case's output ({len(k['cases'])} cases)", k_disagreements(k), [])
+    for c in kn["malformed"]:
+        failed |= report(f"kernels: malformed {c['id']}", k_type_errors(c["kernel"]), c["errors"])
     sys.exit(1 if failed else 0)
 
 

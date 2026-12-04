@@ -1,0 +1,165 @@
+{
+  "id": "example.flag.decide",
+  "format": "tribrach.kernel.v2",
+  "lean": "Tribrach.Kernel.eval",
+  "theorem": "rfl",
+  "decls": [],
+  "params": [
+    {
+      "name": "n",
+      "type": "int"
+    },
+    {
+      "name": "s",
+      "type": "str"
+    },
+    {
+      "name": "b",
+      "type": "bool"
+    }
+  ],
+  "result": "bool",
+  "body": {
+    "if": {
+      "eq": [
+        {
+          "var": "n"
+        },
+        {
+          "int": -1
+        }
+      ]
+    },
+    "then": {
+      "eq": [
+        {
+          "var": "s"
+        },
+        {
+          "str": "é \"q\""
+        }
+      ]
+    },
+    "else": {
+      "and": [
+        {
+          "not": {
+            "var": "b"
+          }
+        },
+        {
+          "eq": [
+            {
+              "var": "b"
+            },
+            {
+              "bool": false
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "inputs": [
+        [
+          "n",
+          {
+            "int": -1
+          }
+        ],
+        [
+          "s",
+          {
+            "str": ""
+          }
+        ],
+        [
+          "b",
+          {
+            "bool": true
+          }
+        ]
+      ],
+      "output": {
+        "bool": false
+      }
+    },
+    {
+      "inputs": [
+        [
+          "n",
+          {
+            "int": -1
+          }
+        ],
+        [
+          "s",
+          {
+            "str": ""
+          }
+        ],
+        [
+          "b",
+          {
+            "bool": false
+          }
+        ]
+      ],
+      "output": {
+        "bool": false
+      }
+    },
+    {
+      "inputs": [
+        [
+          "n",
+          {
+            "int": -1
+          }
+        ],
+        [
+          "s",
+          {
+            "str": "é \"q\""
+          }
+        ],
+        [
+          "b",
+          {
+            "bool": true
+          }
+        ]
+      ],
+      "output": {
+        "bool": true
+      }
+    },
+    {
+      "inputs": [
+        [
+          "n",
+          {
+            "int": -1
+          }
+        ],
+        [
+          "s",
+          {
+            "str": "é \"q\""
+          }
+        ],
+        [
+          "b",
+          {
+            "bool": false
+          }
+        ]
+      ],
+      "output": {
+        "bool": true
+      }
+    }
+  ]
+}

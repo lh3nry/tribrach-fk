@@ -4,9 +4,10 @@ downstream CI job (.github/workflows/downstream.yml) or a local run.
     python tools/downstream.py go   CORE GO   REV   # tribrach-go
     python tools/downstream.py data CORE DATA       # tribrach-data
 
-`go` replaces tribrach-go's vendored copies of core (the conformance cases
-and the dto-parking exports) with this checkout's and writes REV to their
-CORE_REV files. `data` makes tribrach-data's lakefile require core and the
+`go` replaces tribrach-go's vendored copies of core (the conformance cases,
+the dto-parking exports and, when tribrach-go has examples/parking-billing,
+the parking-subscriptions kernels) with this checkout's and writes REV to
+their CORE_REV files. `data` makes tribrach-data's lakefile require core and the
 parking-postgres example from this checkout by path instead of by git
 revision. Both only change the sibling checkout; nothing is committed.
 """
@@ -33,6 +34,10 @@ def point_go(core, go, rev):
     exports = go / "examples" / "parking-services" / "core"
     replace_tree(core / "examples" / "dto-parking" / "exported", exports)
     (exports / "CORE_REV").write_text(rev + "\n")
+    billing = go / "examples" / "parking-billing" / "core"
+    if billing.exists():
+        replace_tree(core / "examples" / "parking-subscriptions" / "exported" / "kernels", billing / "kernels")
+        (billing / "CORE_REV").write_text(rev + "\n")
 
 
 def point_data(core, data):

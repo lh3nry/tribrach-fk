@@ -68,6 +68,16 @@ jobs:
           go test ./...
           go generate ./...
           git diff --exit-code -- . ':!core' || { echo "the generated code changes with this core: tribrach-go needs a follow-up"; exit 1; }
+      - name: Parking billing against this core's kernel
+        working-directory: go
+        run: |
+          if [ ! -d examples/parking-billing ]; then echo "no examples/parking-billing on this tribrach-go branch"; exit 0; fi
+          cd examples/parking-billing
+          go build -o "$RUNNER_TEMP/tribrach-vet" github.com/tribrach-dev/tribrach-go/cmd/tribrach-vet
+          go vet -vettool="$RUNNER_TEMP/tribrach-vet" ./...
+          go test ./...
+          go generate ./...
+          git diff --exit-code -- . ':!core' || { echo "the printed kernel changes with this core: tribrach-go needs a follow-up"; exit 1; }
       - name: Store runner on PostgreSQL 17
         working-directory: go/store/postgres
         env:

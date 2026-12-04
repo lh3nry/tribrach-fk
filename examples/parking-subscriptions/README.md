@@ -51,6 +51,7 @@ function, proofs of its rules, and the wire mapping. Compiling it writes
 | `schemas/billing.charge.v1.{request,response}.json` | JSON Schemas, for generating DTOs |
 | `exchanges/billing.charge.v1.json` | 16 requests with what the bank knew (`given`) and its answer, for a bank to replay against its handler |
 | `verdicts/billing.charge.v1.{request,response}.json` | mutated messages and whether each is valid, for checking a decoder |
+| `kernels/billing.charge.decide.json` | the decision as a proved kernel, for printing as host code (below) |
 
 The request carries a `renewalId`, one per agreement and month, as the
 idempotency key. Proved in `Billing.lean`:
@@ -66,6 +67,32 @@ idempotency key. Proved in `Billing.lean`:
 The expected failure: a bank that skips the `renewalId` lookup gets
 `retry-returns-first-charge`, `renewal-id-reused` and `retry-after-cancel`
 wrong (a `#guard` in `Billing.lean` keeps that list exact).
+
+## The decision as code
+
+`BillingKernel.lean` splits `charge` into the lookup (the bank's shell: a
+query under a lock) and the decision, and proves the split
+(`charge_is_lookup_then_decide`). It writes the decision as a
+`Tribrach.Kernel` expression and proves it means the same as `decide` for
+every bank, earlier request and request (`body_is_decide`). Compiling it
+writes `exported/kernels/billing.charge.decide.json`
+(`tribrach.kernel.v1`): the types, the expression and 72 cases (every
+mandate and card answer, against no earlier request, an earlier identical
+one with each kind of answer, and an earlier one differing in each field).
+An instrument prints it as host code and replays the cases, so a bank can
+run proved decision code inside its own lookup and lock.
+
+The export also says how to call it (`shell`): lock the renewal id, read
+the earlier request, decide, record the answer, unlock. An interleaving
+search on the real `decide` backs that order: two copies of a request that
+look up, then decide, both find no earlier request and charge twice; with
+the renewal id locked from before the lookup until after the record, there
+is no race (`lockedRenewal`). An instrument checks the order in the bank's
+code at build time.
+
+The expected failures (`#guard`s keep the counts exact): a kernel that
+skips the lookup disagrees with 61 of the 72 cases, and one that compares
+only the amount answers a reused renewal id with the earlier charge in 24.
 
 ## Checks
 
