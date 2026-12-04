@@ -76,7 +76,7 @@ expect "$(echo "$out" | grep -c '^::error')" 1 "a weaker claim annotates an erro
 expect "$(echo "$out" | grep -c '^::notice')" 1 "a revised claim annotates a notice"
 # A merge: the rule arrives on one side, the other side passes alone, and
 # together the rule is refuted.
-claim() { printf '{"sections": [{"name": "Running at the same time", "claims": [{"subject": "Locked", "contract": "bank.transfer", "statement": "Locked: no race", "headline": "Balances stay non-negative", "level": "%s"}]}]}' "$1"; }
+claim() { printf '{"sections": [{"name": "Running at the same time", "claims": [{"subject": "Locked", "contract": "bank.transfer", "statement": "Locked: no race", "headline": "Balances stay non-negative.", "level": "%s"}]}]}' "$1"; }
 echo '{"sections": []}' > "$tmp/base.json"
 claim checked > "$tmp/rule.json"
 echo '{"sections": []}' > "$tmp/ops.json"
@@ -86,6 +86,8 @@ python3 "$root/actions/pr-check/sides.py" "$tmp/mdiff.json" "$tmp/base.json" "$t
   "#22=$tmp/rule.json" "#28=$tmp/ops.json" > "$tmp/sides.md"
 has "| Balances stay non-negative | absent | checked | absent | refuted |" "$tmp/sides.md" "a merge shows the claim on each side"
 has "The rule came from #22; #28 changes what it runs against" "$tmp/sides.md" "and says which side brought what"
+if grep -q '\.:' "$tmp/sides.md"; then echo "FAIL a claim's full stop reads .:"; exit 1; fi
+echo "ok   a claim ending in a full stop reads cleanly"
 claim refuted > "$tmp/ops.json"
 python3 "$root/actions/pr-check/sides.py" "$tmp/mdiff.json" "$tmp/base.json" "$tmp/both.json" weaker,refuted \
   "#22=$tmp/rule.json" "#28=$tmp/ops.json" > "$tmp/sides.md"

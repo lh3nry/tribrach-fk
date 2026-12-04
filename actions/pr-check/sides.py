@@ -51,7 +51,8 @@ def main(argv):
             continue
         key = e["key"]
         claim = h.get(key) or b.get(key) or {}
-        name = claim.get("headline") or claim.get("statement") or key
+        # A statement's own full stop would read ".:" before the note.
+        name = (claim.get("headline") or claim.get("statement") or key).rstrip(". ")
         per = [(label, level(s, key)) for label, s in sides]
         rows.append((name, level(b, key), per, level(h, key)))
     if not rows or not sides:
