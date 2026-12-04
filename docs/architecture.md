@@ -608,7 +608,10 @@ such as a conditional write or a lock is another `Steps`, so the same
 search shows it closes the race. A "no" is complete within the bound, and
 reported as checked, not proved. Examples: `examples/booking-race`, and
 `examples/event-feed`, whose shortest trace tribrach-data replays on
-PostgreSQL step by step (its `REPRO.md` tells it as a bug story).
+PostgreSQL step by step (its `REPRO.md` tells it as a bug story), and two
+more repros in the same shape: `examples/payment-retry` (an idempotency
+key checked, then inserted, charges twice) and `examples/ledger-ids` (a
+rejected posting burns a sequence number).
 
 `Setup.main` gives a ready-made command (`--write`, `--check`, `--json`),
 and `Setup.json` emits `tribrach.cards.v1`. The cards are checked over the

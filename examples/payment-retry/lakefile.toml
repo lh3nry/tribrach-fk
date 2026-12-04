@@ -1,0 +1,21 @@
+name = "payment-retry"
+defaultTargets = ["Charge", "cards", "report", "repro"]
+
+[[require]]
+name = "tribrach"
+path = "../.."
+
+[[lean_lib]]
+name = "Charge"
+
+[[lean_exe]]
+name = "cards"
+root = "Main"
+
+[[lean_exe]]
+name = "report"
+root = "Report"
+
+[[lean_exe]]
+name = "repro"
+root = "Repro"

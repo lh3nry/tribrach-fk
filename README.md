@@ -77,7 +77,14 @@ builds. Good places to start:
 - `event-feed`: exact reproduction. The search finds the shortest
   interleaving in which a feed's consumer skips an entry, tribrach-data
   replays that schedule on PostgreSQL, and a locked counter fixes it; its
-  `REPRO.md` is the bug story, generated from the search.
+  `REPRO.md` is the bug story, generated from the search;
+- `payment-retry`: a retried payment charged twice when the server checks
+  the idempotency key, then inserts, and the unique key that fixes it;
+- `ledger-ids`: ledger ids that skip when a rejected posting burns a
+  sequence number, and the locked counter that fixes it.
+
+Each repro is replayed on PostgreSQL 13 to 17 by tribrach-data, from the
+search's exact trace.
 
 See [docs/architecture.md](docs/architecture.md) for the design and
 [docs/roadmap.md](docs/roadmap.md) for what's next.
