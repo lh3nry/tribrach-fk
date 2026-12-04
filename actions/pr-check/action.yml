@@ -108,6 +108,8 @@ runs:
         lake exe report diff "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/head.json" --comment --fail-on "$FAIL_ON" "${owners[@]}" > "$RUNNER_TEMP/comment.md" || status=$?
         lake exe report diff "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/head.json" --json "${owners[@]}" > "$RUNNER_TEMP/diff.json" || true
         cat "$RUNNER_TEMP/comment.md" >> "$GITHUB_STEP_SUMMARY"
+        # A hidden data block, so `/tribrach why` can answer from this run (actions/converse).
+        python3 "$GITHUB_ACTION_PATH/../converse/converse.py" pack pr "$RUNNER_TEMP/diff.json" "$RUNNER_TEMP/head.json" > "$RUNNER_TEMP/data.md"
         python3 "$GITHUB_ACTION_PATH/annotate.py" "$RUNNER_TEMP/diff.json" "$FAIL_ON"
         echo "status=$status" >> "$GITHUB_OUTPUT"
     - name: Which side brought what
@@ -147,6 +149,7 @@ runs:
         REPO: ${{ github.repository }}
         PR: ${{ github.event.pull_request.number }}
       run: |
+        printf '\n%s\n' "$(cat "$RUNNER_TEMP/data.md")" >> "$RUNNER_TEMP/comment.md"
         marker='<!-- tribrach-evidence-check -->'
         id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n 1)
         if [ -n "$id" ]; then

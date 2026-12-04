@@ -1,0 +1,73 @@
+# Tribrach conversation: answer `/tribrach` commands in pull request and
+# issue comments, from what the PR check and issue triage already found.
+#
+#   on:
+#     issue_comment:
+#       types: [created]
+#   permissions:
+#     issues: write
+#     pull-requests: write
+#   jobs:
+#     answer:
+#       if: contains(github.event.comment.body, '/tribrach') && github.event.comment.user.type != 'Bot'
+#       runs-on: ubuntu-latest
+#       steps:
+#         - uses: tribrach-dev/tribrach/actions/converse@<commit>
+#
+# Commands: `/tribrach why [N]`, `/tribrach fix [N]`, `/tribrach rules`,
+# `/tribrach help`. The PR check and issue triage end their comments with a
+# hidden data block; this action reads the newest one written by `bot` and
+# answers from it.
+#
+# Safety: anyone who can comment can trigger this. It checks out nothing,
+# builds nothing and runs no code from the repository or the commenter. The
+# comment is read only from the event file by converse.py, which takes just
+# a command name and a number from it. Data blocks in comments by anyone
+# but `bot` are ignored, so answers can't be forged. Only shell steps,
+# Python and the `gh` CLI that runners ship with.
+name: Tribrach conversation
+description: Answer /tribrach commands in pull request and issue comments from the Tribrach check's own results.
+branding:
+  icon: message-circle
+  color: blue
+
+inputs:
+  bot:
+    description: The login whose comments carry the check's data block (the account the PR check and triage post as).
+    default: github-actions[bot]
+  token:
+    description: Token for reading comments and replying.
+    default: ${{ github.token }}
+
+outputs:
+  answered:
+    description: "true when a reply was posted."
+    value: ${{ steps.answer.outputs.answered }}
+
+runs:
+  using: composite
+  steps:
+    - name: Answer the command
+      id: answer
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        REPO: ${{ github.repository }}
+        ISSUE: ${{ github.event.issue.number }}
+        COMMENT_ID: ${{ github.event.comment.id }}
+        BOT: ${{ inputs.bot }}
+      run: |
+        out="$RUNNER_TEMP/tribrach-converse"
+        mkdir -p "$out"
+        gh api "repos/$REPO/issues/$ISSUE/comments?per_page=100" --paginate \
+          --jq '[.[] | {user: {login: .user.login}, body}]' | python3 -c 'import json,sys; print(json.dumps([c for l in sys.stdin for c in json.loads(l)]))' > "$out/comments.json"
+        python3 "$GITHUB_ACTION_PATH/converse.py" answer "$GITHUB_EVENT_PATH" "$out/comments.json" --bot "$BOT" > "$out/reply.md"
+        if [ ! -s "$out/reply.md" ]; then
+          echo "No /tribrach command in this comment."
+          echo "answered=false" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        gh api "repos/$REPO/issues/comments/$COMMENT_ID/reactions" -f content=eyes > /dev/null || true
+        gh api "repos/$REPO/issues/$ISSUE/comments" -F "body=@$out/reply.md" > /dev/null
+        cat "$out/reply.md" >> "$GITHUB_STEP_SUMMARY"
+        echo "answered=true" >> "$GITHUB_OUTPUT"

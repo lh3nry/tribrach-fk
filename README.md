@@ -182,6 +182,37 @@ jobs:
           evidence: report                # optional: list the rules a bug breaks
 ```
 
+**Talking to the bot** (`actions/converse`): anyone can reply to the PR
+check's comment or the triage digest with a command, and the bot answers in
+the thread from that check's own results:
+
+- `/tribrach why [N]`: why the check failed, or why triage reached its
+  verdict, with the shortest failing case;
+- `/tribrach fix [N]`: the change that makes the rule hold again;
+- `/tribrach rules`: every claim the check knows, weakest first;
+- `/tribrach help`: the list.
+
+The check's comments end with a reminder of these, since GitHub's comment box
+can't suggest them. The answers come from a hidden data block in the bot's
+own comments; the action checks out and builds nothing, ignores data in
+anyone else's comments, and never repeats the comment's text, so it is safe
+on public repositories.
+
+```yaml
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  issues: write
+  pull-requests: write
+jobs:
+  answer:
+    if: contains(github.event.comment.body, '/tribrach') && github.event.comment.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: tribrach-dev/tribrach/actions/converse@<commit>
+```
+
 **Regressions on main** (`actions/regression-watch`): after each push to the
 default branch, compares the evidence report with a committed baseline report.
 A claim that got weaker than its baseline (`fail-on`, default `weaker,refuted`)
@@ -218,7 +249,9 @@ fixtures in CI, with a bug, a malformed report, an issue with no report, a
 race (payment-retry's double charge, with its steps, fix and broken rule),
 weaker and revised claims, and a merge whose rule and breaking change come
 from different sides, and regression-watch opening, updating and closing
-issues and spotting a fixed bug that is back. `examples/event-feed/pr/comment.md` is the
+issues and spotting a fixed bug that is back, and `/tribrach` commands
+answered only from the bot's own data. Core answers commands on its own
+pull requests and issues (`.github/workflows/converse.yml`). `examples/event-feed/pr/comment.md` is the
 comment the PR check posts on a pull request that adds a racing design.
 
 The reusable workflow `.github/workflows/evidence-check.yml` does the same
