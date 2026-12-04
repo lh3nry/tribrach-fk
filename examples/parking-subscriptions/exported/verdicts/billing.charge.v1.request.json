@@ -1,0 +1,2028 @@
+{
+  "format": "tribrach.verdicts.v1",
+  "schema": "https://example.com/parking-subscriptions/schemas/billing.charge.v1.request.json",
+  "cases": [
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "extra": 1,
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": { "agreementId": "agr-1001", "amount": "1", "currency": "CAD", "mandateId": "mdt-77" },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": null,
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": true,
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": 0,
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": 1,
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": 2.5,
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "0",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "1",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "100001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "-5",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "1_000",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "Agr-1",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr 1",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "-agr",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "EUR",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "charged",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "refused",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": [],
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": {},
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": null,
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": true,
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": 0,
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": 1,
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": 2.5,
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "0",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "100001",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "-5",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1_000",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "Agr-1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "agr 1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "-agr",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "EUR",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "charged",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "refused",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": [],
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": {},
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": null,
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": true,
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": 0,
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": 1,
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": 2.5,
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "0",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "1",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "100001",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "-5",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "1_000",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "Agr-1",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "agr 1",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "-agr",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "EUR",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "charged",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "refused",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": [],
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": {},
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": null,
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": true,
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": 0,
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": 1,
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": 2.5,
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "0",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "1",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "100001",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "-5",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "1_000",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "Agr-1",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "agr 1",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "-agr",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "EUR",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "charged",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "refused",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": [],
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": {},
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": null
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": true
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": 0
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": 1
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": 2.5
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": ""
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "0"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "1"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "100001"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "-5"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "1_000"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "Agr-1"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr 1"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "-agr"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "EUR"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "charged"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": "refused"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": []
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "CAD",
+        "mandateId": "mdt-77",
+        "renewalId": {}
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "extra": 1,
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": { "agreementId": "agr-1001", "amount": "1", "currency": "USD", "mandateId": "mdt-77" },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": null,
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": true,
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": 0,
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": 1,
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": 2.5,
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "0",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "1",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "100001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "-5",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "1_000",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "Agr-1",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr 1",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "-agr",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "EUR",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "charged",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "refused",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": [],
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": {},
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": null,
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": true,
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": 0,
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": 1,
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": 2.5,
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "0",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "100001",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "-5",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1_000",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "Agr-1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "agr 1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "-agr",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "EUR",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "charged",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "refused",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": [],
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": {},
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": null,
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": true,
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": 0,
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": 1,
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": 2.5,
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "0",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "1",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "100001",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "-5",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "1_000",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "Agr-1",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "agr 1",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "-agr",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "EUR",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "charged",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "refused",
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": [],
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": {},
+        "mandateId": "mdt-77",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": null,
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": true,
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": 0,
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": 1,
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": 2.5,
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "0",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "1",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "100001",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "-5",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "1_000",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "Agr-1",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "agr 1",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "-agr",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "EUR",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "charged",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "refused",
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": [],
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": {},
+        "renewalId": "agr-1001-2026-12"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": null
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": true
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": 0
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": 1
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": 2.5
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": ""
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "0"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "1"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "100001"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "-5"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "1_000"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "Agr-1"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "agr 1"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "-agr"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "EUR"
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "charged"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": "refused"
+      },
+      "accept": true
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": []
+      },
+      "accept": false
+    },
+    {
+      "doc": {
+        "agreementId": "agr-1001",
+        "amount": "1",
+        "currency": "USD",
+        "mandateId": "mdt-77",
+        "renewalId": {}
+      },
+      "accept": false
+    }
+  ]
+}

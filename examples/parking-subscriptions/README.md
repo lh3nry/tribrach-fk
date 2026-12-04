@@ -40,9 +40,41 @@ lake exe report           # the verification report (REPORT.md); --json for trib
 lake exe repro            # the bug stories (repros/)
 ```
 
-`check.sh` fails if a page is out of date, if read then charge stops
-showing a race, or if the locked agreement starts showing one.
+## The bank's side on the wire
+
+`Billing.lean` is the `billing.charge` contract: the bank's answer as a Lean
+function, proofs of its rules, and the wire mapping. Compiling it writes
+[exported/](exported):
+
+| File | For |
+| --- | --- |
+| `schemas/billing.charge.v1.{request,response}.json` | JSON Schemas, for generating DTOs |
+| `exchanges/billing.charge.v1.json` | 16 requests with what the bank knew (`given`) and its answer, for a bank to replay against its handler |
+| `verdicts/billing.charge.v1.{request,response}.json` | mutated messages and whether each is valid, for checking a decoder |
+
+The request carries a `renewalId`, one per agreement and month, as the
+idempotency key. Proved in `Billing.lean`:
+
+- the same request again gets the first answer and charges nothing
+  (`retry_returns_first`); a `renewalId` reused for another request is
+  refused (`reuse_refused`);
+- with consent withdrawn or the agreement cancelled, nothing new is charged
+  (`no_new_charge_without_mandate`);
+- a declined card is no charge (`declined_is_no_charge`);
+- each request charges at most once (`charges_at_most_one_more`).
+
+The expected failure: a bank that skips the `renewalId` lookup gets
+`retry-returns-first-charge`, `renewal-id-reused` and `retry-after-cancel`
+wrong (a `#guard` in `Billing.lean` keeps that list exact).
+
+## Checks
+
+`check.sh` fails if a page or an exported file is out of date, if read then
+charge stops showing a race, if the locked agreement starts showing one, or
+if a JSON Schema validator disagrees with Lean on a mutated message or an
+exchange.
 
 This example is self-contained: it depends only on Tribrach's library, and
-nothing in core imports it. A project that implements the bank's side of
-`billing.charge` pins it and reads its exported files.
+nothing in core imports it, so it can move to its own repo. A project that
+implements the bank's side of `billing.charge` pins it and replays
+`exported/exchanges/billing.charge.v1.json`.

@@ -1,5 +1,5 @@
 name = "parking-subscriptions"
-defaultTargets = ["Subscription", "cards", "report", "repro"]
+defaultTargets = ["Subscription", "Billing", "cards", "report", "repro"]
 
 [[require]]
 name = "tribrach"
@@ -7,6 +7,10 @@ path = "../.."
 
 [[lean_lib]]
 name = "Subscription"
+
+# Compiling Billing writes exported/ (see #tribrach_write).
+[[lean_lib]]
+name = "Billing"
 
 [[lean_exe]]
 name = "cards"

@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/parking-subscriptions/schemas/billing.charge.v1.response.json",
+  "title": "billing.charge v1 response",
+  "description": "Generated from examples/parking-subscriptions/Billing.lean.",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["result", "chargeId", "amount"],
+      "properties": {
+        "amount": {
+          "description": "Minor units (cents), as a decimal string.",
+          "type": "string",
+          "pattern": "^(0|-?[1-9][0-9]*)$",
+          "x-tribrach": { "minimum": 1, "maximum": 100000 }
+        },
+        "chargeId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-z0-9][a-z0-9-]*$" },
+        "result": { "const": "charged" }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["result", "reason"],
+      "properties": { "reason": { "type": "string", "minLength": 1 }, "result": { "const": "declined" } }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["result", "reason"],
+      "properties": { "reason": { "type": "string", "minLength": 1 }, "result": { "const": "refused" } }
+    }
+  ]
+}

@@ -87,7 +87,8 @@ builds. Good places to start:
 - `parking-subscriptions`: a monthly parking agreement billed through a
   bank. A renewal that reads then charges is charged twice by a retry, or
   after a cancellation or a withdrawal of consent; a locked agreement fixes
-  all three, each with a generated bug story;
+  all three, each with a generated bug story. The bank's side,
+  `billing.charge`, is exported as schemas and replayable exchanges;
 - `booking-race`: a race found by interleaving search, and the report built
   from proofs, cards and searches;
 - `event-feed`: exact reproduction. The search finds the shortest
