@@ -1,0 +1,49 @@
+{"head": {"title": "Verification report: two-seat booking", "level": "refuted"},
+ "format": "tribrach.evidence-diff.v1",
+ "entries":
+ [{"previous": "Rules/Booking",
+   "key": "contract:booking.book",
+   "head":
+   {"statement":
+    "Booking takes a seat and sells a ticket while a seat is free.",
+    "stamp": "b00c0000b00c0001",
+    "revision": 1,
+    "level": "checked"},
+   "changes": ["keyed"],
+   "base":
+   {"statement":
+    "Booking takes a seat and sells a ticket while a seat is free.",
+    "level": "checked"}},
+  {"previous": "Rules/Cancelling",
+   "key": "contract:booking.cancel",
+   "head":
+   {"statement":
+    "Cancelling gives back a seat and a ticket, if any were taken.",
+    "stamp": "b00c0000b00c0002",
+    "revision": 1,
+    "level": "checked"},
+   "changes": ["keyed"],
+   "base":
+   {"statement":
+    "Cancelling gives back a seat and a ticket, if any were taken.",
+    "level": "checked"}},
+  {"previous": "Running at the same time/Conditional write",
+   "key": "contract:booking.seat-write",
+   "head":
+   {"statement": "Conditional write: no race between concurrent operations",
+    "stamp": "b00c0000b00c0003",
+    "revision": 1,
+    "level": "checked"},
+   "changes": ["keyed"],
+   "base":
+   {"statement": "Conditional write: no race between concurrent operations",
+    "level": "checked"}}],
+ "counts":
+ {"weaker": 0,
+  "stronger": 0,
+  "revised": 0,
+  "removed": 0,
+  "refuted": 0,
+  "keyed": 3,
+  "added": 0},
+ "base": {"title": "Verification report: two-seat booking", "level": "refuted"}}

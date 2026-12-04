@@ -86,6 +86,9 @@ def Status.name : Status → String
 /-- A claim as found in one of the reports. -/
 structure Found where
   key : String
+  /-- Section and subject (`Claim.plainKey`), which a claim keeps answering
+  to after it gains a contract id. -/
+  plain : String
   claim : Claim
   /-- The report it came from. -/
   report : String
@@ -93,9 +96,13 @@ structure Found where
 /-- Every claim of every report, with its key and report. A key in two
 reports is taken from the first. -/
 def gather (reports : List Report) : List Found :=
-  reports.flatMap fun r => r.keyed.map fun (k, c) => ⟨k, c, r.title⟩
+  reports.flatMap fun r => r.keyedPlain.map fun (k, p, c) => ⟨k, p, c, r.title⟩
 
-def find (fs : List Found) (k : String) : Option Found := fs.find? (·.key == k)
+/-- The claim with this key, or failing that, a claim with a contract
+whose section and subject are this key: an obligation written before the
+claim gained its contract id still finds it. -/
+def find (fs : List Found) (k : String) : Option Found :=
+  fs.find? (·.key == k) <|> fs.find? (fun f => f.claim.contract.isSome && f.plain == k)
 
 structure Result where
   obligation : Obligation

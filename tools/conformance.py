@@ -591,9 +591,17 @@ def readiness(spec, reports):
         for s in r["sections"]:
             for c in s["claims"]:
                 found.append(finding(claim_key(s["name"], c), c, r["title"]))
+    plain = {}
+    for r in reports:
+        for s in r["sections"]:
+            for c in s["claims"]:
+                if "contract" in c:
+                    plain.setdefault(f"{s['name']}/{c['subject']}", finding(claim_key(s["name"], c), c, r["title"]))
     first = {}
     for f in found:
         first.setdefault(f["key"], f)
+    for k, f in plain.items():
+        first.setdefault(k, f)
     results = []
     for o in spec["obligations"]:
         fs = [first[k] for k in o["claims"] if k in first]
@@ -640,19 +648,22 @@ def readiness(spec, reports):
             "reports": reps, "obligations": results, "assumptions": [f for f in found if f["level"] == "assumed"]}
 
 
-CHANGES = ["refuted", "weaker", "revised", "removed", "added", "stronger"]
+CHANGES = ["refuted", "weaker", "revised", "keyed", "removed", "added", "stronger"]
+
+
+def level_change(b, h):
+    rank = LEVELS.index
+    if h["level"] == "refuted" and b["level"] != "refuted":
+        return ["refuted"]
+    if rank(h["level"]) < rank(b["level"]):
+        return ["weaker"]
+    if rank(b["level"]) < rank(h["level"]):
+        return ["stronger"]
+    return []
 
 
 def classify(b, h):
-    rank = LEVELS.index
-    if h["level"] == "refuted" and b["level"] != "refuted":
-        out = ["refuted"]
-    elif rank(h["level"]) < rank(b["level"]):
-        out = ["weaker"]
-    elif rank(b["level"]) < rank(h["level"]):
-        out = ["stronger"]
-    else:
-        out = []
+    out = level_change(b, h)
     if b.get("revision") != h.get("revision") or b.get("stamp") != h.get("stamp"):
         out.append("revised")
     return out
@@ -660,6 +671,26 @@ def classify(b, h):
 
 def keyed(doc):
     return [(claim_key(s["name"], c), c) for s in doc["sections"] for c in s["claims"]]
+
+
+def keyed_plain(doc):
+    return [(claim_key(s["name"], c), f"{s['name']}/{c['subject']}", c) for s in doc["sections"] for c in s["claims"]]
+
+
+def rekeyed(base, head):
+    """Base and head keys of claims that only gained or lost a contract id."""
+    bks = [k for k, _ in keyed(base)]
+    hks = [k for k, _ in keyed(head)]
+    new = [(k, p, c) for k, p, c in keyed_plain(head) if k not in bks]
+    out = []
+    for k, p, b in keyed_plain(base):
+        if k in hks:
+            continue
+        for hk, hp, h in new:
+            if hp == p and ("contract" not in b or "contract" not in h) and hk not in [x for _, x in out]:
+                out.append((k, hk))
+                break
+    return out
 
 
 def brief(c):
@@ -689,15 +720,19 @@ def evidence_diff(base, head, rules=None):
     """tribrach.evidence-diff.v1, as Tribrach.Evidence.diffJson writes it."""
     bs, hs = keyed(base), keyed(head)
     find = lambda k, cs: next((c for kk, c in cs if kk == k), None)
+    rk = dict(rekeyed(base, head))
     entries = []
     for k, b in bs:
         h = find(k, hs)
-        if h is None:
+        if h is None and k in rk:
+            entries.append({"key": rk[k], "previous": k, "changes": level_change(b, find(rk[k], hs)) + ["keyed"],
+                            "base": brief(b), "head": brief(find(rk[k], hs))})
+        elif h is None:
             entries.append({"key": k, "changes": ["removed"], "base": brief(b)})
         elif classify(b, h):
             entries.append({"key": k, "changes": classify(b, h), "base": brief(b), "head": brief(h)})
     for k, h in hs:
-        if find(k, bs) is None:
+        if find(k, bs) is None and k not in rk.values():
             entries.append({"key": k, "changes": ["added"], "head": brief(h)})
     out = {"format": "tribrach.evidence-diff.v1",
            "base": {"title": base["title"], "level": evidence_expect(base)["level"]},
@@ -1128,8 +1163,9 @@ def main():
     rules = ev["owners"]["file"]["rules"]
     for c in ev["owners"]["lookups"]:
         failed |= report(f"evidence: owners of {c['contract']}", owners_of(rules, c["contract"]), c["owners"])
-    od = ev["ownedDiff"]
-    failed |= report("evidence: diff with owners", evidence_diff(od["base"], od["head"], rules), od["expect"])
+    for name in ("ownedDiff", "ownedKeyed"):
+        od = ev[name]
+        failed |= report(f"evidence: {name}", evidence_diff(od["base"], od["head"], rules), od["expect"])
     sf = json.loads((CASES / "store-facets.json").read_text())
     fs = sf["facets"]
     failed |= report("store-facets: issues", facet_issues(sf["issues"]["facets"]), sf["issues"]["expect"])

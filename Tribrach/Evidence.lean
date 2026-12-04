@@ -233,6 +233,16 @@ def Claim.key (sectionName : String) (c : Claim) : String :=
   | some id => s!"contract:{id}"
   | none => s!"{sectionName}/{c.subject}"
 
+/-- The key a claim had before it named a contract: section and subject.
+A claim that gains a contract id keeps answering to it (`diff` reports it
+as `keyed`, and readiness specs find it), so adopting contract ids doesn't
+break a claim's history. -/
+def Claim.plainKey (sectionName : String) (c : Claim) : String := s!"{sectionName}/{c.subject}"
+
+/-- Every claim with its key and plain key, in report order. -/
+def Report.keyedPlain (r : Report) : List (String × String × Claim) :=
+  r.sections.flatMap fun s => s.claims.map fun c => (Claim.key s.name c, Claim.plainKey s.name c, c)
+
 /-- Every claim with its key, in report order. -/
 def Report.keyed (r : Report) : List (String × Claim) :=
   r.sections.flatMap fun s => s.claims.map fun c => (Claim.key s.name c, c)
@@ -339,46 +349,77 @@ inductive Change where
   | stronger
   /-- The contract's revision or stamp changed. -/
   | revised
+  /-- The claim gained or lost a contract id, so its key changed: matched
+  by section and subject (`Claim.plainKey`). -/
+  | keyed
   | added
   | removed
   deriving DecidableEq, Repr
 
 def Change.name : Change → String
   | .weaker => "weaker" | .refuted => "refuted" | .stronger => "stronger"
-  | .revised => "revised" | .added => "added" | .removed => "removed"
+  | .revised => "revised" | .keyed => "keyed" | .added => "added" | .removed => "removed"
 
-def Change.all : List Change := [.refuted, .weaker, .revised, .removed, .added, .stronger]
+def Change.all : List Change := [.refuted, .weaker, .revised, .keyed, .removed, .added, .stronger]
 
 def Change.ofName? (s : String) : Option Change := Change.all.find? (·.name == s)
 
 structure Entry where
   key : String
+  /-- For a `keyed` entry, the base claim's key. -/
+  previous : Option String := none
   base : Option Claim
   head : Option Claim
   changes : List Change
 
+/-- How one claim's level changed, if at all. -/
+def levelChange (b h : Claim) : List Change :=
+  if h.level == .refuted && b.level != .refuted then [.refuted]
+  else if h.level.rank < b.level.rank then [.weaker]
+  else if b.level.rank < h.level.rank then [.stronger] else []
+
 /-- How one claim changed, if at all. -/
 def classify (b h : Claim) : List Change :=
-  (if h.level == .refuted && b.level != .refuted then [.refuted]
-   else if h.level.rank < b.level.rank then [.weaker]
-   else if b.level.rank < h.level.rank then [.stronger] else []) ++
+  levelChange b h ++
   (if b.revision != h.revision || b.stamp != h.stamp then [.revised] else [])
 
 def lookup (k : String) (cs : List (String × Claim)) : Option Claim := (cs.find? (·.1 == k)).map (·.2)
 
-/-- One entry per changed claim: base order first (changed and removed
-claims), then claims new in the head. Unchanged claims are left out. -/
+/-- Claims whose key is only in the base (`gone`) and only in the head
+(`new`) are matched when they share section and subject and one of the two
+has no contract: the claim gained or lost its contract id. Each head claim
+matches at most one base claim, the first. Returns (base key, head key). -/
+def rekeyed (base head : Report) : List (String × String) :=
+  let bks := base.keyed.map (·.1)
+  let hks := head.keyed.map (·.1)
+  let gone := base.keyedPlain.filter fun (k, _, _) => !hks.contains k
+  let new := head.keyedPlain.filter fun (k, _, _) => !bks.contains k
+  (gone.foldl (fun (acc : List (String × String)) (k, p, b) =>
+    match new.find? fun (hk, hp, h) => hp == p && (b.contract.isNone || h.contract.isNone) &&
+        !(acc.any (·.2 == hk)) with
+    | some (hk, _, _) => acc ++ [(k, hk)]
+    | none => acc) [])
+
+/-- One entry per changed claim: base order first (changed, re-keyed and
+removed claims), then claims new in the head. Unchanged claims are left
+out. A re-keyed claim (`rekeyed`) is one entry under its head key, `keyed`
+plus any change of level; its revision and stamp aren't compared, since one
+side has none. -/
 def diff (base head : Report) : List Entry :=
   let bs := base.keyed
   let hs := head.keyed
+  let rk := rekeyed base head
   (bs.filterMap fun (k, b) => match lookup k hs with
-    | some h => if (classify b h).isEmpty then none else some ⟨k, some b, some h, classify b h⟩
-    | none => some ⟨k, some b, none, [.removed]⟩) ++
-  (hs.filterMap fun (k, h) => if (lookup k bs).isNone then some ⟨k, none, some h, [.added]⟩ else none)
+    | some h => if (classify b h).isEmpty then none else some ⟨k, none, some b, some h, classify b h⟩
+    | none => match rk.find? (·.1 == k) >>= fun (_, hk) => (lookup hk hs).map (hk, ·) with
+      | some (hk, h) => some ⟨hk, some k, some b, some h, levelChange b h ++ [.keyed]⟩
+      | none => some ⟨k, none, some b, none, [.removed]⟩) ++
+  (hs.filterMap fun (k, h) =>
+    if (lookup k bs).isNone && !(rk.any (·.2 == k)) then some ⟨k, none, none, some h, [.added]⟩ else none)
 
 theorem classify_weaker (b h : Claim) (hw : h.level.rank < b.level.rank) :
     .weaker ∈ classify b h ∨ .refuted ∈ classify b h := by
-  unfold classify
+  unfold classify levelChange
   by_cases hr : (h.level == .refuted && b.level != .refuted) = true
   · right; simp [hr]
   · by_cases hlt : h.level.rank < b.level.rank
@@ -397,7 +438,7 @@ theorem diff_reports_weaker (base head : Report) (k : String) (b h : Claim)
       (cases hc : classify b h with
        | nil => simp [hc] at m
        | cons _ _ => rfl)
-  refine ⟨⟨k, some b, some h, classify b h⟩, ?_, rfl, classify_weaker b h hw⟩
+  refine ⟨⟨k, none, some b, some h, classify b h⟩, ?_, rfl, classify_weaker b h hw⟩
   unfold diff
   apply List.mem_append_left
   rw [List.mem_filterMap]
@@ -452,7 +493,7 @@ theorem ownersOf_skip (rules : List OwnerRule) (r : OwnerRule) (c : Option Strin
 removed, or its contract's revision or stamp changed. -/
 def Change.needsOwner : Change → Bool
   | .weaker | .refuted | .removed | .revised => true
-  | .added | .stronger => false
+  | .keyed | .added | .stronger => false
 
 def Entry.contract (e : Entry) : Option String := (e.head <|> e.base).bind (·.contract)
 
@@ -491,7 +532,8 @@ def Claim.brief (c : Claim) : Json :=
 def strs (xs : List String) : Json := Json.arr (xs.map Json.str).toArray
 
 def Entry.toJson (e : Entry) (owners : List String := []) : Json :=
-  Json.mkObj ([("key", Json.str e.key), ("changes", strs (e.changes.map (·.name)))] ++
+  Json.mkObj ([("key", Json.str e.key)] ++ (e.previous.map (fun p => [("previous", Json.str p)])).getD [] ++
+    [("changes", strs (e.changes.map (·.name)))] ++
     (e.base.map (fun c => [("base", c.brief)])).getD [] ++
     (e.head.map (fun c => [("head", c.brief)])).getD [] ++
     (if owners.isEmpty then [] else [("owners", strs owners)]))
@@ -628,15 +670,20 @@ def ofCards (S : Cards.Setup m) : List Claim :=
       else .checked
     let trace := (mine.filter (fun c => !(r.holds c.1 c.2 (m.step c.2 c.1)))).take 1 |>.map fun c =>
       s!"from {S.showState c.1}, {S.showOp c.2} gives {S.showState (m.step c.2 c.1)}"
-    { subject := r.name, statement := r.plain, level, source := "rule cards"
-      scope := some s!"{mine.length} situations, up to {S.depth} actions"
-      trace := if level == .refuted then trace else [] }
+    let c : Claim :=
+      { subject := r.name, statement := r.plain, level, source := "rule cards"
+        scope := some s!"{mine.length} situations, up to {S.depth} actions"
+        trace := if level == .refuted then trace else [] }
+    match r.contract with
+    | some k => c.about k
+    | none => c
 
 /-- One claim per way of running: `checked` that no interleaving races, or
-`refuted` with the shortest trace. -/
+`refuted` with the shortest trace. A variant with a contract gives a
+claim tied to it. -/
 def ofRaces (S : Cards.Setup m) (C : Cards.Concurrency m) : List Claim :=
-  (S.raceReports C).map fun r =>
-    match r.races.head? with
+  (C.variants.zip (S.raceReports C)).map fun (v, r) =>
+    let c : Claim := match r.races.head? with
     | none =>
       { subject := r.variant, statement := s!"{r.variant}: no race between concurrent operations"
         level := .checked, source := "interleaving search"
@@ -649,6 +696,9 @@ def ofRaces (S : Cards.Setup m) (C : Cards.Concurrency m) : List Claim :=
         trace := s!"start from {S.showState x.start}" ::
           x.trace.map (fun (k, l) => s!"{(names[k]?).getD "?"} ({k + 1}): {l}") ++
           [s!"ends in {S.showState x.final}: {x.kind.text}"] }
+    match v.contract with
+    | some k => c.about k
+    | none => c
 
 end Evidence
 end Tribrach

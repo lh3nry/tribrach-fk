@@ -1,0 +1,49 @@
+{"title": "Verification report: two-seat booking",
+ "sections":
+ [{"name": "Model",
+   "claims":
+   [{"subject": "Booking.model",
+     "statement":
+     "One at a time, every operation keeps every ticket matched to a seat and at most two seats taken.",
+     "source": "theorem `Booking.preserves`",
+     "level": "proved"}]},
+  {"name": "Rules",
+   "claims":
+   [{"subject": "Booking",
+     "statement":
+     "Booking takes a seat and sells a ticket while a seat is free.",
+     "source": "rule cards",
+     "scope": "2 situations, up to 3 actions",
+     "level": "checked"},
+    {"subject": "Booking when full",
+     "statement": "Booking when both seats are taken changes nothing.",
+     "source": "rule cards",
+     "scope": "1 situations, up to 3 actions",
+     "level": "checked"},
+    {"subject": "Cancelling",
+     "statement":
+     "Cancelling gives back a seat and a ticket, if any were taken.",
+     "source": "rule cards",
+     "scope": "3 situations, up to 3 actions",
+     "level": "checked"}]},
+  {"name": "Running at the same time",
+   "claims":
+   [{"trace":
+     ["start from 1 taken, 1 sold",
+      "`book` (1): reads the seats taken",
+      "`cancel` (2): gives back a seat and a ticket",
+      "`book` (1): writes 2 taken and sells a ticket",
+      "ends in 2 taken, 1 sold: breaks \"every ticket has a seat\""],
+     "subject": "Read, then write",
+     "statement": "Read, then write: no race between concurrent operations",
+     "source": "interleaving search",
+     "scope": "3 start states, 2 operations at once",
+     "level": "refuted"},
+    {"subject": "Conditional write",
+     "statement": "Conditional write: no race between concurrent operations",
+     "source": "interleaving search",
+     "scope": "3 start states, 2 operations at once, 179 situations",
+     "level": "checked"}]}],
+ "provenance": {"tools": {}, "lean": "4.36.0"},
+ "level": "refuted",
+ "format": "tribrach.evidence.v1"}

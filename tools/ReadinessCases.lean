@@ -66,6 +66,9 @@ def strict : Spec := { full with obligations := full.obligations.map fun o =>
 def missing : Spec := { full with obligations := full.obligations ++ [
   obl "rollback" .compatibility "A version 1 rollback keeps queued records." ["Store/Rollback"] .tested] }
 
+def expiryContract : Contract :=
+  { id := ⟨"sessions.expiry"⟩, leanName := "Sessions.expiry", revision := 1, stamp := "00112233aabbccdd" }
+
 def good : List Report := [core [expiry, conserve, retry, worker, drains], store [v1App, v2App, batch, lockOk, preflight]]
 
 def cases : List (String × String × Spec × List Report) := [
@@ -79,11 +82,13 @@ def cases : List (String × String × Spec × List Report) := [
   ("optional", "an open optional obligation is reported but doesn't block", withOptional, good),
   ("first-report-wins", "a key in two reports is read from the first", full,
     [core [expiry, conserve, retry], store [v1App, v2App, batch, lockOk],
-     { title := "Old store run", sections := [{ name := "Store", claims := [lock] }] }])]
+     { title := "Old store run", sections := [{ name := "Store", claims := [lock] }] }]),
+  ("plain-key", "an obligation written before a claim gained its contract id still finds it by section and subject", full,
+    [core [expiry.about expiryContract, conserve, retry, worker, drains], store [v1App, v2App, batch, lockOk, preflight]])]
 
 def file : Json := Json.mkObj [
   ("format", Json.str "tribrach.conformance.readiness.v1"),
-  ("about", Json.str "Readiness specs read against evidence reports. Claims are found by key (Claim.key) in the reports in order; the first report with a key wins. An obligation is blocked when one of its claims is refuted; unresolved when one is missing, it lists none, or the weakest is below needs; met-assuming when it is met but some claim is assumed; met otherwise. Its level is the weakest found claim, or unknown when a claim is missing (refuted when a found one is). The verdict is not-ready when a mandatory obligation is blocked or unresolved, ready-assuming when a mandatory one is met-assuming, ready otherwise. assumptions lists every assumed claim in the reports. Written by tools/ReadinessCases.lean."),
+  ("about", Json.str "Readiness specs read against evidence reports. Claims are found by key (Claim.key) in the reports in order; the first report with a key wins. A key no claim has finds the first claim with a contract whose <section>/<subject> it is (Claim.plainKey), so specs written before claims gained contract ids keep working. An obligation is blocked when one of its claims is refuted; unresolved when one is missing, it lists none, or the weakest is below needs; met-assuming when it is met but some claim is assumed; met otherwise. Its level is the weakest found claim, or unknown when a claim is missing (refuted when a found one is). The verdict is not-ready when a mandatory obligation is blocked or unresolved, ready-assuming when a mandatory one is met-assuming, ready otherwise. assumptions lists every assumed claim in the reports. Written by tools/ReadinessCases.lean."),
   ("cases", Json.arr (cases.map fun (i, a, s, rs) => Json.mkObj [("id", Json.str i), ("about", Json.str a),
     ("spec", s.toJson), ("reports", Json.arr (rs.map Report.toJson).toArray),
     ("expect", (evaluate s rs).toJson)]).toArray)]

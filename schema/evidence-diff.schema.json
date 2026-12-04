@@ -46,6 +46,10 @@
           "type": "integer",
           "minimum": 0
         },
+        "keyed": {
+          "type": "integer",
+          "minimum": 0
+        },
         "removed": {
           "type": "integer",
           "minimum": 0
@@ -74,6 +78,10 @@
             "type": "string",
             "description": "Claim.key: contract:<id>, or <section>/<subject>."
           },
+          "previous": {
+            "type": "string",
+            "description": "For a keyed entry: the claim's key in the base (Claim.plainKey before it gained a contract id, or contract:<id> before it lost one)."
+          },
           "changes": {
             "type": "array",
             "minItems": 1,
@@ -83,6 +91,7 @@
                 "refuted",
                 "weaker",
                 "revised",
+                "keyed",
                 "removed",
                 "added",
                 "stronger"
