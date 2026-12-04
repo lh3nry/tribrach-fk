@@ -9,7 +9,7 @@ and all of `wire.json` and `tables.json` are written by Lean (`Pat.tree`,
 
 | File | Checks |
 | --- | --- |
-| `annotations.json` | Reading one comment line: directive, argument or error (`missing-argument`, `extra-argument`, `bad-stamp`, `unknown-directive`); lines that aren't directives give `null` |
+| `annotations.json` | Reading one comment line: directive, argument or error (`missing-argument`, `extra-argument`, `bad-stamp`, `bad-step`, `unknown-directive`); lines that aren't directives give `null` |
 | `drift.json` | Comparing host links with the manifest for one owner: `ok`, `drift`, `unstamped`, `unknown`, `symbol-mismatch`, `missing` |
 | `replay.json` | Replaying vectors: JSON equality rules, stopping at the first differing step, and what the report names |
 | `patterns.json` | String patterns a schema may use: the pattern tree (the source of truth), the regex rendered from it, and strings it must accept and reject. Regexes follow ECMA-262, so `$` matches only at the very end |

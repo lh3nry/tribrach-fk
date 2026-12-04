@@ -42,7 +42,7 @@ def parse_annotation(line):
         return None
     words = split_args(body[len(PREFIX):].rstrip())
     name, args = (words[0], words[1:]) if words and not body[len(PREFIX):].startswith((" ", "\t")) else ("", words)
-    arity = {"link": 1, "stamp": 1, "pure": 0}
+    arity = {"link": 1, "stamp": 1, "pure": 0, "step": 1}
     if name not in arity:
         return {"error": "unknown-directive"}
     if len(args) < arity[name]:
@@ -55,6 +55,10 @@ def parse_annotation(line):
         if not STAMP.match(args[0]):
             return {"error": "bad-stamp"}
         return {"directive": "stamp", "stamp": args[0]}
+    if name == "step":
+        if args[0] not in ("lock", "read", "write", "unlock"):
+            return {"error": "bad-step"}
+        return {"directive": "step", "step": args[0]}
     return {"directive": "pure"}
 
 

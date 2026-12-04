@@ -127,7 +127,8 @@ formats the same way by passing `tests/conformance` (see its README);
   step on the whole domain; when the domain holds every valid state, the
   tests are as strong as the proof there.
 - **Annotations:** `//tribrach:link <LeanName>`, `//tribrach:pure`,
-  `//tribrach:stamp <hex>`; one grammar for every language with `//` line
+  `//tribrach:stamp <hex>`, `//tribrach:step <lock|read|write|unlock>` (a
+  host function that performs one step of a kernel's shell); one grammar for every language with `//` line
   comments, and no space after the `//`, like `//go:` directives.
 - **Export on build:** `#tribrach_export bundle` writes the files while Lean
   compiles the module holding it. Lake recompiles that module whenever
@@ -212,7 +213,9 @@ formats the same way by passing `tests/conformance` (see its README);
   shell. A kernel may also export its `shell`: the order the host must
   call its steps in (`lock`, `read`, `decide`, `write`, `unlock`) and the
   Lean race search or proof that shows the order is safe, for an
-  instrument to check in host code at build time. Core never prints host
+  instrument to check in host code at build time: host functions marked
+  `//tribrach:step` must be called around the printed kernel in that
+  order. Core never prints host
   code. `tests/conformance/kernels.json` (`tools/KernelCases.lean`) holds
   kernels using every form, and malformed ones an instrument must refuse.
   Example: `examples/parking-subscriptions` (`BillingKernel.lean`).
