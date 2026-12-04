@@ -141,6 +141,22 @@ structure Case where
   inputs : List (String × Val)
   output : Val
 
+/-- One step of the shell around a kernel. `kind` is `lock`, `read`,
+`decide` (calling the kernel), `write` or `unlock`; `detail` says what, in
+the model's terms. -/
+structure ShellStep where
+  kind : String
+  detail : String
+
+/-- The order a host's shell must call its steps in, and the Lean search or
+proof that shows the order is safe under concurrency. An instrument checks
+the order in host code at build time. -/
+structure Shell where
+  checkedBy : String
+  steps : List ShellStep
+
+def shellKinds : List String := ["lock", "read", "decide", "write", "unlock"]
+
 structure Kernel where
   /-- Its id, such as `billing.charge.decide`. -/
   id : String
@@ -153,6 +169,7 @@ structure Kernel where
   result : Ty
   body : Expr
   cases : List Case
+  shell : Option Shell := none
 
 def envOf (inputs : List (String × Val)) : String → Val :=
   fun x => (inputs.lookup x).getD .none
@@ -198,23 +215,28 @@ partial def Expr.toJson : Expr → Json
   | .mk ty t fs => Json.mkObj [("mk", ty), ("tag", t), ("fields", Json.arr (fs.map fun (n, e) =>
       Json.arr #[n, e.toJson]).toArray)]
 
+def Shell.toJson (sh : Shell) : Json :=
+  Json.mkObj [("checkedBy", sh.checkedBy), ("steps", Json.arr (sh.steps.map fun st =>
+    Json.mkObj [("step", st.kind), ("detail", st.detail)]).toArray)]
+
 def Kernel.toJson (k : Kernel) : Json :=
-  Json.mkObj [
-    ("format", "tribrach.kernel.v1"),
-    ("id", k.id),
-    ("lean", k.lean),
-    ("theorem", k.theorem_),
+  Json.mkObj <| ([
+    ("format", Json.str "tribrach.kernel.v1"),
+    ("id", Json.str k.id),
+    ("lean", Json.str k.lean),
+    ("theorem", Json.str k.theorem_),
     ("decls", Json.arr (k.decls.map Decl.toJson).toArray),
     ("params", Json.arr (k.params.map fun p => Json.mkObj [("name", p.name), ("type", p.ty.toJson)]).toArray),
     ("result", k.result.toJson),
     ("body", k.body.toJson),
     ("cases", Json.arr (k.cases.map fun c => Json.mkObj [
       ("inputs", Json.arr (c.inputs.map fun (n, v) => Json.arr #[n, v.toJson]).toArray),
-      ("output", c.output.toJson)]).toArray)]
+      ("output", c.output.toJson)]).toArray)] : List (String × Json)) ++
+    (k.shell.map fun sh => [("shell", sh.toJson)]).getD []
 
 /-- Keys in the order a reader expects them. -/
 def keyOrder : List String :=
-  ["format", "id", "lean", "theorem", "record", "enum", "union", "decls", "params", "result",
+  ["format", "id", "lean", "theorem", "shell", "checkedBy", "steps", "step", "detail", "record", "enum", "union", "decls", "params", "result",
    "body", "cases", "name", "type", "named", "opt", "var", "int", "str", "bool", "none", "some",
    "get", "eq", "and", "not", "if", "then", "else", "is", "val", "mk", "tag", "field", "fields",
    "inputs", "output"]
@@ -320,6 +342,11 @@ def Kernel.typeErrors (k : Kernel) : List String :=
   (pdupes.eraseDups.map fun n => s!"parameter {n} appears twice") ++
   ((fieldTys ++ k.params.map (·.ty) ++ [k.result]).filter (!tyOk ·) |>.map fun t =>
     s!"unknown type {t.render}") ++
+  (match k.shell with
+    | none => []
+    | some sh =>
+      (sh.steps.filter (!shellKinds.contains ·.kind) |>.map fun st => s!"unknown shell step {st.kind}") ++
+      (if (sh.steps.filter (·.kind == "decide")).length == 1 then [] else ["a shell calls the kernel (decide) exactly once"])) ++
   (match infer k.decls k.params k.body with
     | .ok t => if t == k.result then [] else [s!"the body is {t.render}, not {k.result.render}"]
     | .error e => [e])

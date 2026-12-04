@@ -82,6 +82,14 @@ one with each kind of answer, and an earlier one differing in each field).
 An instrument prints it as host code and replays the cases, so a bank can
 run proved decision code inside its own lookup and lock.
 
+The export also says how to call it (`shell`): lock the renewal id, read
+the earlier request, decide, record the answer, unlock. An interleaving
+search on the real `decide` backs that order: two copies of a request that
+look up, then decide, both find no earlier request and charge twice; with
+the renewal id locked from before the lookup until after the record, there
+is no race (`lockedRenewal`). An instrument checks the order in the bank's
+code at build time.
+
 The expected failures (`#guard`s keep the counts exact): a kernel that
 skips the lookup disagrees with 61 of the 72 cases, and one that compares
 only the amount answers a reused renewal id with the earlier charge in 24.

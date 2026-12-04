@@ -209,7 +209,10 @@ formats the same way by passing `tests/conformance` (see its README);
   `Kernel.typeErrors` rejects) and replays the cases against what it
   printed, so the printer is tested though not proved. Everything around
   the decision (reads, locks, transactions, the network) is the host's
-  shell, checked by links, store plans and races. Core never prints host
+  shell. A kernel may also export its `shell`: the order the host must
+  call its steps in (`lock`, `read`, `decide`, `write`, `unlock`) and the
+  Lean race search or proof that shows the order is safe, for an
+  instrument to check in host code at build time. Core never prints host
   code. `tests/conformance/kernels.json` (`tools/KernelCases.lean`) holds
   kernels using every form, and malformed ones an instrument must refuse.
   Example: `examples/parking-subscriptions` (`BillingKernel.lean`).

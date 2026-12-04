@@ -1,5 +1,6 @@
 import Billing
 import Tribrach.Kernel
+import Tribrach.Interleave
 
 /-!
 # `billing.charge`: the decision as a kernel
@@ -26,6 +27,7 @@ around it stay the bank's code.
 namespace Billing.Kernel
 
 open Billing Tribrach.Kernel
+open Tribrach.Cards (Steps Concurrency Setup)
 
 /-- The answer, given what the lookup of `q.renewalId` found. -/
 def decide (b : Bank) (earlier : Option (ChargeRequest × ChargeResponse))
@@ -141,6 +143,116 @@ def kernelCases : List Case :=
   banks.flatMap fun b => earliers.map fun e =>
     { inputs := inputs b e baseRequest, output := encResponse (decide b e baseRequest) }
 
+/-! ## The shell, under concurrency
+
+A bank runs `decide` between its own steps: look the renewal id up, decide,
+record the answer. Two copies of a request (a retry sent before the first
+answered) can interleave those steps. The search runs both shells on the
+real `decide`, against what one-at-a-time `charge` allows:
+
+* **Look up, then decide**: both copies read "no earlier request", both
+  decide, and the card is charged twice;
+* **Locked renewal id**: each copy locks the renewal id before the lookup
+  and unlocks after recording, so the second sees the first's answer. No
+  race. This is the order the export asks the host's shell to follow.
+-/
+
+/-- The bank, and whether a request holds the renewal id's lock. -/
+structure ShellState where
+  bank : Bank := {}
+  locked : Bool := false
+
+def ShellState.same (a b : ShellState) : Bool :=
+  a.bank.done == b.bank.done && a.locked == b.locked
+
+/-- One at a time: `charge`. -/
+abbrev shellModel : Tribrach.Model where
+  State := ShellState
+  Inv := fun s => s.bank.charges ≤ 1
+  Op := ChargeRequest
+  step q s := ({ s with bank := (charge s.bank q).1 } : ShellState)
+
+def shellSetup : Tribrach.Cards.Setup shellModel where
+  ops := [baseRequest, { baseRequest with amount := 9000 }]
+  start := {}
+  depth := 1
+  same := ShellState.same
+  showState s := s!"{s.bank.charges} charges, {s.bank.done.length} answers recorded"
+  showOp q := s!"charge {q.amount} for {q.renewalId}"
+  outcomes := []
+  rules := []
+
+/-- Where a request is in its shell. -/
+inductive Phase where
+  | start
+  | locked
+  | read (earlier : Option (ChargeRequest × ChargeResponse))
+  | recorded
+  | unlocked
+  deriving DecidableEq
+
+def record (b : Bank) (e : Option (ChargeRequest × ChargeResponse)) (q : ChargeRequest) : Bank :=
+  match e with
+  | none => { b with done := b.done ++ [(q, decide b none q)] }
+  | some _ => b
+
+def lookupThenDecide : Steps shellModel where
+  name := "Look up, then decide"
+  Local := Phase
+  sameLocal := (· == ·)
+  begin _ := .start
+  next
+    | q, .start, s => some (.read (s.bank.earlier q.renewalId), s)
+    | q, .read e, s => some (.recorded, { s with bank := record s.bank e q })
+    | _, _, _ => none
+  showStep
+    | _, .start => "reads earlier requests for the renewal id"
+    | _, .read none => "finds none, decides and records the answer"
+    | _, .read (some _) => "finds one and returns its answer"
+    | _, _ => "done"
+  expectProblem := true
+  fix := some "Lock the renewal id before the lookup and unlock after recording the answer."
+
+def lockedRenewal : Steps shellModel where
+  name := "Locked renewal id"
+  Local := Phase
+  sameLocal := (· == ·)
+  begin _ := .start
+  next
+    | _, .start, s => some (.locked, { s with locked := true })
+    | q, .locked, s => some (.read (s.bank.earlier q.renewalId), s)
+    | q, .read e, s => some (.recorded, { s with bank := record s.bank e q })
+    | _, .recorded, s => if s.locked then some (.unlocked, { s with locked := false }) else none
+    | _, .unlocked, _ => none
+  waits
+    | _, .start, s => s.locked
+    | _, _, _ => false
+  showStep
+    | _, .start => "locks the renewal id"
+    | _, .locked => "reads earlier requests for the renewal id"
+    | _, .read none => "finds none, decides and records the answer"
+    | _, .read (some _) => "finds one, decides from it"
+    | _, .recorded => "unlocks"
+    | _, .unlocked => "done"
+
+def shellConcurrency : Concurrency shellModel where
+  invariants := [("a renewal id is charged at most once", fun s => s.bank.charges ≤ 1)]
+  width := 2
+  variants := [lookupThenDecide, lockedRenewal]
+
+#guard !(shellSetup.raceReport shellConcurrency lookupThenDecide).races.isEmpty
+#guard (shellSetup.raceReport shellConcurrency lockedRenewal).races.isEmpty
+#guard shellSetup.raceProblems shellConcurrency == []
+
+def shell : Shell :=
+  { checkedBy := "Billing.Kernel.lockedRenewal",
+    steps := [
+      ⟨"lock", "the renewal id (request.renewalId)"⟩,
+      ⟨"read", "the earlier request with that renewal id and its answer (earlier)"⟩,
+      ⟨"decide", "the kernel, on the bank, earlier and the request"⟩,
+      ⟨"write", "the request and its answer, when there was no earlier request"⟩,
+      ⟨"unlock", "the renewal id"⟩] }
+
 /-! ## The export -/
 
 def decls : List Decl := [
@@ -156,7 +268,7 @@ def kernel : Kernel :=
   { id := "billing.charge.decide", lean := "Billing.Kernel.decide", theorem_ := "Billing.Kernel.body_is_decide",
     decls, params := [⟨"bank", .named "Bank"⟩, ⟨"earlier", .opt (.named "Earlier")⟩,
       ⟨"request", .named "ChargeRequest"⟩],
-    result := .named "ChargeResponse", body, cases := kernelCases }
+    result := .named "ChargeResponse", body, cases := kernelCases, shell := some shell }
 
 #guard kernelCases.length == 72
 #guard kernel.typeErrors == []

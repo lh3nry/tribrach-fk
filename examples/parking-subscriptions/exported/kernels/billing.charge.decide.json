@@ -3,6 +3,22 @@
   "id": "billing.charge.decide",
   "lean": "Billing.Kernel.decide",
   "theorem": "Billing.Kernel.body_is_decide",
+  "shell": {
+    "checkedBy": "Billing.Kernel.lockedRenewal",
+    "steps": [
+      { "step": "lock", "detail": "the renewal id (request.renewalId)" },
+      {
+        "step": "read",
+        "detail": "the earlier request with that renewal id and its answer (earlier)"
+      },
+      { "step": "decide", "detail": "the kernel, on the bank, earlier and the request" },
+      {
+        "step": "write",
+        "detail": "the request and its answer, when there was no earlier request"
+      },
+      { "step": "unlock", "detail": "the renewal id" }
+    ]
+  },
   "decls": [
     { "enum": "Mandate", "cases": ["active", "withdrawn", "cancelled"] },
     {

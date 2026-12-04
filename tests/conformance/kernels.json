@@ -6,6 +6,16 @@
       "format": "tribrach.kernel.v1",
       "lean": "Tribrach.Kernel.eval",
       "theorem": "rfl",
+      "shell": {
+        "checkedBy": "none (a conformance case)",
+        "steps": [
+          { "step": "lock", "detail": "the title" },
+          { "step": "read", "detail": "a hold on the title (hold)" },
+          { "step": "decide", "detail": "the kernel" },
+          { "step": "write", "detail": "the loan, when lent" },
+          { "step": "unlock", "detail": "the title" }
+        ]
+      },
       "decls": [
         { "enum": "Status", "cases": ["active", "suspended"] },
         {
@@ -1736,6 +1746,16 @@
         "format": "tribrach.kernel.v1",
         "lean": "Tribrach.Kernel.eval",
         "theorem": "rfl",
+        "shell": {
+          "checkedBy": "none (a conformance case)",
+          "steps": [
+            { "step": "lock", "detail": "the title" },
+            { "step": "read", "detail": "a hold on the title (hold)" },
+            { "step": "decide", "detail": "the kernel" },
+            { "step": "write", "detail": "the loan, when lent" },
+            { "step": "unlock", "detail": "the title" }
+          ]
+        },
         "decls": [
           { "enum": "Status", "cases": ["active", "suspended"] },
           {
@@ -3286,6 +3306,16 @@
         "format": "tribrach.kernel.v1",
         "lean": "Tribrach.Kernel.eval",
         "theorem": "rfl",
+        "shell": {
+          "checkedBy": "none (a conformance case)",
+          "steps": [
+            { "step": "lock", "detail": "the title" },
+            { "step": "read", "detail": "a hold on the title (hold)" },
+            { "step": "decide", "detail": "the kernel" },
+            { "step": "write", "detail": "the loan, when lent" },
+            { "step": "unlock", "detail": "the title" }
+          ]
+        },
         "decls": [
           { "enum": "Status", "cases": ["active", "suspended"] },
           {
@@ -4845,6 +4875,16 @@
         "format": "tribrach.kernel.v1",
         "lean": "Tribrach.Kernel.eval",
         "theorem": "rfl",
+        "shell": {
+          "checkedBy": "none (a conformance case)",
+          "steps": [
+            { "step": "lock", "detail": "the title" },
+            { "step": "read", "detail": "a hold on the title (hold)" },
+            { "step": "decide", "detail": "the kernel" },
+            { "step": "write", "detail": "the loan, when lent" },
+            { "step": "unlock", "detail": "the title" }
+          ]
+        },
         "decls": [
           { "enum": "Status", "cases": ["active", "suspended"] },
           {
@@ -6399,6 +6439,16 @@
         "format": "tribrach.kernel.v1",
         "lean": "Tribrach.Kernel.eval",
         "theorem": "rfl",
+        "shell": {
+          "checkedBy": "none (a conformance case)",
+          "steps": [
+            { "step": "lock", "detail": "the title" },
+            { "step": "read", "detail": "a hold on the title (hold)" },
+            { "step": "decide", "detail": "the kernel" },
+            { "step": "write", "detail": "the loan, when lent" },
+            { "step": "unlock", "detail": "the title" }
+          ]
+        },
         "decls": [
           { "enum": "Status", "cases": ["active", "suspended"] },
           {
@@ -7953,6 +8003,16 @@
         "format": "tribrach.kernel.v1",
         "lean": "Tribrach.Kernel.eval",
         "theorem": "rfl",
+        "shell": {
+          "checkedBy": "none (a conformance case)",
+          "steps": [
+            { "step": "lock", "detail": "the title" },
+            { "step": "read", "detail": "a hold on the title (hold)" },
+            { "step": "decide", "detail": "the kernel" },
+            { "step": "write", "detail": "the loan, when lent" },
+            { "step": "unlock", "detail": "the title" }
+          ]
+        },
         "decls": [
           { "enum": "Status", "cases": ["active", "suspended"] },
           {
@@ -9507,6 +9567,16 @@
         "format": "tribrach.kernel.v1",
         "lean": "Tribrach.Kernel.eval",
         "theorem": "rfl",
+        "shell": {
+          "checkedBy": "none (a conformance case)",
+          "steps": [
+            { "step": "lock", "detail": "the title" },
+            { "step": "read", "detail": "a hold on the title (hold)" },
+            { "step": "decide", "detail": "the kernel" },
+            { "step": "write", "detail": "the loan, when lent" },
+            { "step": "unlock", "detail": "the title" }
+          ]
+        },
         "decls": [
           { "enum": "Status", "cases": ["active", "suspended"] },
           {
@@ -11057,6 +11127,16 @@
         "format": "tribrach.kernel.v1",
         "lean": "Tribrach.Kernel.eval",
         "theorem": "rfl",
+        "shell": {
+          "checkedBy": "none (a conformance case)",
+          "steps": [
+            { "step": "lock", "detail": "the title" },
+            { "step": "read", "detail": "a hold on the title (hold)" },
+            { "step": "decide", "detail": "the kernel" },
+            { "step": "write", "detail": "the loan, when lent" },
+            { "step": "unlock", "detail": "the title" }
+          ]
+        },
         "decls": [
           { "enum": "Status", "cases": ["active", "suspended"] },
           {
@@ -12611,6 +12691,16 @@
         "format": "tribrach.kernel.v1",
         "lean": "Tribrach.Kernel.eval",
         "theorem": "rfl",
+        "shell": {
+          "checkedBy": "none (a conformance case)",
+          "steps": [
+            { "step": "lock", "detail": "the title" },
+            { "step": "read", "detail": "a hold on the title (hold)" },
+            { "step": "decide", "detail": "the kernel" },
+            { "step": "write", "detail": "the loan, when lent" },
+            { "step": "unlock", "detail": "the title" }
+          ]
+        },
         "decls": [
           { "enum": "Status", "cases": ["active", "suspended"] },
           {
@@ -14161,6 +14251,16 @@
         "format": "tribrach.kernel.v1",
         "lean": "Tribrach.Kernel.eval",
         "theorem": "rfl",
+        "shell": {
+          "checkedBy": "none (a conformance case)",
+          "steps": [
+            { "step": "lock", "detail": "the title" },
+            { "step": "read", "detail": "a hold on the title (hold)" },
+            { "step": "decide", "detail": "the kernel" },
+            { "step": "write", "detail": "the loan, when lent" },
+            { "step": "unlock", "detail": "the title" }
+          ]
+        },
         "decls": [
           { "enum": "Status", "cases": ["active", "suspended"] },
           {
@@ -15800,6 +15900,16 @@
         "format": "tribrach.kernel.v1",
         "lean": "Tribrach.Kernel.eval",
         "theorem": "rfl",
+        "shell": {
+          "checkedBy": "none (a conformance case)",
+          "steps": [
+            { "step": "lock", "detail": "the title" },
+            { "step": "read", "detail": "a hold on the title (hold)" },
+            { "step": "decide", "detail": "the kernel" },
+            { "step": "write", "detail": "the loan, when lent" },
+            { "step": "unlock", "detail": "the title" }
+          ]
+        },
         "decls": [
           { "enum": "Status", "cases": ["active", "suspended"] },
           {
@@ -17431,6 +17541,1653 @@
         ]
       },
       "errors": ["Speed is declared twice"]
+    },
+    {
+      "id": "shell-decides-twice",
+      "kernel": {
+        "id": "conformance.loan.decide",
+        "format": "tribrach.kernel.v1",
+        "lean": "Tribrach.Kernel.eval",
+        "theorem": "rfl",
+        "shell": {
+          "checkedBy": "rfl",
+          "steps": [
+            { "step": "lock", "detail": "the title" },
+            { "step": "decide", "detail": "the kernel" },
+            { "step": "decide", "detail": "the kernel again" },
+            { "step": "unlock", "detail": "the title" }
+          ]
+        },
+        "decls": [
+          { "enum": "Status", "cases": ["active", "suspended"] },
+          {
+            "record": "Member",
+            "fields": [
+              { "name": "name", "type": "str" },
+              { "name": "status", "type": { "named": "Status" } },
+              { "name": "limit", "type": "int" }
+            ]
+          },
+          {
+            "record": "Loan",
+            "fields": [
+              { "name": "title", "type": "str" },
+              { "name": "copies", "type": "int" },
+              { "name": "rush", "type": "bool" }
+            ]
+          },
+          {
+            "record": "Hold",
+            "fields": [{ "name": "memberName", "type": "str" }, { "name": "title", "type": "str" }]
+          },
+          { "enum": "Speed", "cases": ["normal", "rush"] },
+          {
+            "record": "Receipt",
+            "fields": [{ "name": "title", "type": "str" }, { "name": "copies", "type": "int" }]
+          },
+          {
+            "union": "Answer",
+            "cases": [
+              {
+                "tag": "lent",
+                "fields": [
+                  { "name": "receipt", "type": { "named": "Receipt" } },
+                  { "name": "speed", "type": { "named": "Speed" } }
+                ]
+              },
+              { "tag": "held", "fields": [{ "name": "by", "type": "str" }] },
+              { "tag": "refused", "fields": [{ "name": "reason", "type": "str" }] }
+            ]
+          }
+        ],
+        "params": [
+          { "name": "member", "type": { "named": "Member" } },
+          { "name": "loan", "type": { "named": "Loan" } },
+          { "name": "hold", "type": { "opt": { "named": "Hold" } } }
+        ],
+        "result": { "named": "Answer" },
+        "body": {
+          "if": { "is": { "get": { "var": "member" }, "field": "status" }, "tag": "suspended" },
+          "then": {
+            "mk": "Answer",
+            "tag": "refused",
+            "fields": [["reason", { "str": "member suspended" }]]
+          },
+          "else": {
+            "if": { "eq": [{ "get": { "var": "loan" }, "field": "copies" }, { "int": 0 }] },
+            "then": {
+              "mk": "Answer",
+              "tag": "refused",
+              "fields": [["reason", { "str": "no copies asked for" }]]
+            },
+            "else": {
+              "if": {
+                "and": [
+                  { "is": { "var": "hold" }, "tag": "some" },
+                  {
+                    "and": [
+                      {
+                        "eq": [
+                          { "get": { "val": { "var": "hold" } }, "field": "title" },
+                          { "get": { "var": "loan" }, "field": "title" }
+                        ]
+                      },
+                      {
+                        "not": {
+                          "eq": [
+                            { "get": { "val": { "var": "hold" } }, "field": "memberName" },
+                            { "get": { "var": "member" }, "field": "name" }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "then": {
+                "mk": "Answer",
+                "tag": "held",
+                "fields": [["by", { "get": { "val": { "var": "hold" } }, "field": "memberName" }]]
+              },
+              "else": {
+                "if": {
+                  "and": [
+                    { "eq": [{ "get": { "var": "loan" }, "field": "rush" }, { "bool": true }] },
+                    {
+                      "eq": [
+                        { "get": { "var": "loan" }, "field": "copies" },
+                        { "get": { "var": "member" }, "field": "limit" }
+                      ]
+                    }
+                  ]
+                },
+                "then": {
+                  "mk": "Answer",
+                  "tag": "refused",
+                  "fields": [["reason", { "str": "rush loans stay under the limit" }]]
+                },
+                "else": {
+                  "mk": "Answer",
+                  "tag": "lent",
+                  "fields": [
+                    [
+                      "receipt",
+                      {
+                        "mk": "Receipt",
+                        "tag": "",
+                        "fields": [
+                          ["title", { "get": { "var": "loan" }, "field": "title" }],
+                          ["copies", { "get": { "var": "loan" }, "field": "copies" }]
+                        ]
+                      }
+                    ],
+                    [
+                      "speed",
+                      {
+                        "if": { "get": { "var": "loan" }, "field": "rush" },
+                        "then": { "mk": "Speed", "tag": "rush", "fields": [] },
+                        "else": { "mk": "Speed", "tag": "normal", "fields": [] }
+                      }
+                    ]
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "cases": [
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "active", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 1 }],
+                    ["rush", { "bool": false }]
+                  ]
+                }
+              ],
+              ["hold", { "none": null }]
+            ],
+            "output": {
+              "tag": "lent",
+              "fields": [
+                [
+                  "receipt",
+                  {
+                    "tag": "",
+                    "fields": [["title", { "str": "atlas" }], ["copies", { "int": 1 }]]
+                  }
+                ],
+                ["speed", { "tag": "normal", "fields": [] }]
+              ]
+            }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "active", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 1 }],
+                    ["rush", { "bool": false }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ana" }], ["title", { "str": "atlas" }]]
+                  }
+                }
+              ]
+            ],
+            "output": {
+              "tag": "lent",
+              "fields": [
+                [
+                  "receipt",
+                  {
+                    "tag": "",
+                    "fields": [["title", { "str": "atlas" }], ["copies", { "int": 1 }]]
+                  }
+                ],
+                ["speed", { "tag": "normal", "fields": [] }]
+              ]
+            }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "active", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 1 }],
+                    ["rush", { "bool": false }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ben" }], ["title", { "str": "atlas" }]]
+                  }
+                }
+              ]
+            ],
+            "output": { "tag": "held", "fields": [["by", { "str": "ben" }]] }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "active", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 1 }],
+                    ["rush", { "bool": false }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ben" }], ["title", { "str": "maps" }]]
+                  }
+                }
+              ]
+            ],
+            "output": {
+              "tag": "lent",
+              "fields": [
+                [
+                  "receipt",
+                  {
+                    "tag": "",
+                    "fields": [["title", { "str": "atlas" }], ["copies", { "int": 1 }]]
+                  }
+                ],
+                ["speed", { "tag": "normal", "fields": [] }]
+              ]
+            }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "active", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 3 }],
+                    ["rush", { "bool": true }]
+                  ]
+                }
+              ],
+              ["hold", { "none": null }]
+            ],
+            "output": {
+              "tag": "refused",
+              "fields": [["reason", { "str": "rush loans stay under the limit" }]]
+            }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "active", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 3 }],
+                    ["rush", { "bool": true }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ana" }], ["title", { "str": "atlas" }]]
+                  }
+                }
+              ]
+            ],
+            "output": {
+              "tag": "refused",
+              "fields": [["reason", { "str": "rush loans stay under the limit" }]]
+            }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "active", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 3 }],
+                    ["rush", { "bool": true }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ben" }], ["title", { "str": "atlas" }]]
+                  }
+                }
+              ]
+            ],
+            "output": { "tag": "held", "fields": [["by", { "str": "ben" }]] }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "active", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 3 }],
+                    ["rush", { "bool": true }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ben" }], ["title", { "str": "maps" }]]
+                  }
+                }
+              ]
+            ],
+            "output": {
+              "tag": "refused",
+              "fields": [["reason", { "str": "rush loans stay under the limit" }]]
+            }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "active", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 0 }],
+                    ["rush", { "bool": false }]
+                  ]
+                }
+              ],
+              ["hold", { "none": null }]
+            ],
+            "output": { "tag": "refused", "fields": [["reason", { "str": "no copies asked for" }]] }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "active", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 0 }],
+                    ["rush", { "bool": false }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ana" }], ["title", { "str": "atlas" }]]
+                  }
+                }
+              ]
+            ],
+            "output": { "tag": "refused", "fields": [["reason", { "str": "no copies asked for" }]] }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "active", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 0 }],
+                    ["rush", { "bool": false }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ben" }], ["title", { "str": "atlas" }]]
+                  }
+                }
+              ]
+            ],
+            "output": { "tag": "refused", "fields": [["reason", { "str": "no copies asked for" }]] }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "active", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 0 }],
+                    ["rush", { "bool": false }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ben" }], ["title", { "str": "maps" }]]
+                  }
+                }
+              ]
+            ],
+            "output": { "tag": "refused", "fields": [["reason", { "str": "no copies asked for" }]] }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "active", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 2 }],
+                    ["rush", { "bool": true }]
+                  ]
+                }
+              ],
+              ["hold", { "none": null }]
+            ],
+            "output": {
+              "tag": "lent",
+              "fields": [
+                [
+                  "receipt",
+                  {
+                    "tag": "",
+                    "fields": [["title", { "str": "atlas" }], ["copies", { "int": 2 }]]
+                  }
+                ],
+                ["speed", { "tag": "rush", "fields": [] }]
+              ]
+            }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "active", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 2 }],
+                    ["rush", { "bool": true }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ana" }], ["title", { "str": "atlas" }]]
+                  }
+                }
+              ]
+            ],
+            "output": {
+              "tag": "lent",
+              "fields": [
+                [
+                  "receipt",
+                  {
+                    "tag": "",
+                    "fields": [["title", { "str": "atlas" }], ["copies", { "int": 2 }]]
+                  }
+                ],
+                ["speed", { "tag": "rush", "fields": [] }]
+              ]
+            }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "active", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 2 }],
+                    ["rush", { "bool": true }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ben" }], ["title", { "str": "atlas" }]]
+                  }
+                }
+              ]
+            ],
+            "output": { "tag": "held", "fields": [["by", { "str": "ben" }]] }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "active", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 2 }],
+                    ["rush", { "bool": true }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ben" }], ["title", { "str": "maps" }]]
+                  }
+                }
+              ]
+            ],
+            "output": {
+              "tag": "lent",
+              "fields": [
+                [
+                  "receipt",
+                  {
+                    "tag": "",
+                    "fields": [["title", { "str": "atlas" }], ["copies", { "int": 2 }]]
+                  }
+                ],
+                ["speed", { "tag": "rush", "fields": [] }]
+              ]
+            }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "active", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "Atlas" }],
+                    ["copies", { "int": 1 }],
+                    ["rush", { "bool": false }]
+                  ]
+                }
+              ],
+              ["hold", { "none": null }]
+            ],
+            "output": {
+              "tag": "lent",
+              "fields": [
+                [
+                  "receipt",
+                  {
+                    "tag": "",
+                    "fields": [["title", { "str": "Atlas" }], ["copies", { "int": 1 }]]
+                  }
+                ],
+                ["speed", { "tag": "normal", "fields": [] }]
+              ]
+            }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "active", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "Atlas" }],
+                    ["copies", { "int": 1 }],
+                    ["rush", { "bool": false }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ana" }], ["title", { "str": "atlas" }]]
+                  }
+                }
+              ]
+            ],
+            "output": {
+              "tag": "lent",
+              "fields": [
+                [
+                  "receipt",
+                  {
+                    "tag": "",
+                    "fields": [["title", { "str": "Atlas" }], ["copies", { "int": 1 }]]
+                  }
+                ],
+                ["speed", { "tag": "normal", "fields": [] }]
+              ]
+            }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "active", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "Atlas" }],
+                    ["copies", { "int": 1 }],
+                    ["rush", { "bool": false }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ben" }], ["title", { "str": "atlas" }]]
+                  }
+                }
+              ]
+            ],
+            "output": {
+              "tag": "lent",
+              "fields": [
+                [
+                  "receipt",
+                  {
+                    "tag": "",
+                    "fields": [["title", { "str": "Atlas" }], ["copies", { "int": 1 }]]
+                  }
+                ],
+                ["speed", { "tag": "normal", "fields": [] }]
+              ]
+            }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "active", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "Atlas" }],
+                    ["copies", { "int": 1 }],
+                    ["rush", { "bool": false }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ben" }], ["title", { "str": "maps" }]]
+                  }
+                }
+              ]
+            ],
+            "output": {
+              "tag": "lent",
+              "fields": [
+                [
+                  "receipt",
+                  {
+                    "tag": "",
+                    "fields": [["title", { "str": "Atlas" }], ["copies", { "int": 1 }]]
+                  }
+                ],
+                ["speed", { "tag": "normal", "fields": [] }]
+              ]
+            }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "suspended", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 1 }],
+                    ["rush", { "bool": false }]
+                  ]
+                }
+              ],
+              ["hold", { "none": null }]
+            ],
+            "output": { "tag": "refused", "fields": [["reason", { "str": "member suspended" }]] }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "suspended", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 1 }],
+                    ["rush", { "bool": false }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ana" }], ["title", { "str": "atlas" }]]
+                  }
+                }
+              ]
+            ],
+            "output": { "tag": "refused", "fields": [["reason", { "str": "member suspended" }]] }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "suspended", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 1 }],
+                    ["rush", { "bool": false }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ben" }], ["title", { "str": "atlas" }]]
+                  }
+                }
+              ]
+            ],
+            "output": { "tag": "refused", "fields": [["reason", { "str": "member suspended" }]] }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "suspended", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 1 }],
+                    ["rush", { "bool": false }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ben" }], ["title", { "str": "maps" }]]
+                  }
+                }
+              ]
+            ],
+            "output": { "tag": "refused", "fields": [["reason", { "str": "member suspended" }]] }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "suspended", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 3 }],
+                    ["rush", { "bool": true }]
+                  ]
+                }
+              ],
+              ["hold", { "none": null }]
+            ],
+            "output": { "tag": "refused", "fields": [["reason", { "str": "member suspended" }]] }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "suspended", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 3 }],
+                    ["rush", { "bool": true }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ana" }], ["title", { "str": "atlas" }]]
+                  }
+                }
+              ]
+            ],
+            "output": { "tag": "refused", "fields": [["reason", { "str": "member suspended" }]] }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "suspended", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 3 }],
+                    ["rush", { "bool": true }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ben" }], ["title", { "str": "atlas" }]]
+                  }
+                }
+              ]
+            ],
+            "output": { "tag": "refused", "fields": [["reason", { "str": "member suspended" }]] }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "suspended", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 3 }],
+                    ["rush", { "bool": true }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ben" }], ["title", { "str": "maps" }]]
+                  }
+                }
+              ]
+            ],
+            "output": { "tag": "refused", "fields": [["reason", { "str": "member suspended" }]] }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "suspended", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 0 }],
+                    ["rush", { "bool": false }]
+                  ]
+                }
+              ],
+              ["hold", { "none": null }]
+            ],
+            "output": { "tag": "refused", "fields": [["reason", { "str": "member suspended" }]] }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "suspended", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 0 }],
+                    ["rush", { "bool": false }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ana" }], ["title", { "str": "atlas" }]]
+                  }
+                }
+              ]
+            ],
+            "output": { "tag": "refused", "fields": [["reason", { "str": "member suspended" }]] }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "suspended", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 0 }],
+                    ["rush", { "bool": false }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ben" }], ["title", { "str": "atlas" }]]
+                  }
+                }
+              ]
+            ],
+            "output": { "tag": "refused", "fields": [["reason", { "str": "member suspended" }]] }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "suspended", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 0 }],
+                    ["rush", { "bool": false }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ben" }], ["title", { "str": "maps" }]]
+                  }
+                }
+              ]
+            ],
+            "output": { "tag": "refused", "fields": [["reason", { "str": "member suspended" }]] }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "suspended", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 2 }],
+                    ["rush", { "bool": true }]
+                  ]
+                }
+              ],
+              ["hold", { "none": null }]
+            ],
+            "output": { "tag": "refused", "fields": [["reason", { "str": "member suspended" }]] }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "suspended", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 2 }],
+                    ["rush", { "bool": true }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ana" }], ["title", { "str": "atlas" }]]
+                  }
+                }
+              ]
+            ],
+            "output": { "tag": "refused", "fields": [["reason", { "str": "member suspended" }]] }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "suspended", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 2 }],
+                    ["rush", { "bool": true }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ben" }], ["title", { "str": "atlas" }]]
+                  }
+                }
+              ]
+            ],
+            "output": { "tag": "refused", "fields": [["reason", { "str": "member suspended" }]] }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "suspended", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "atlas" }],
+                    ["copies", { "int": 2 }],
+                    ["rush", { "bool": true }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ben" }], ["title", { "str": "maps" }]]
+                  }
+                }
+              ]
+            ],
+            "output": { "tag": "refused", "fields": [["reason", { "str": "member suspended" }]] }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "suspended", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "Atlas" }],
+                    ["copies", { "int": 1 }],
+                    ["rush", { "bool": false }]
+                  ]
+                }
+              ],
+              ["hold", { "none": null }]
+            ],
+            "output": { "tag": "refused", "fields": [["reason", { "str": "member suspended" }]] }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "suspended", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "Atlas" }],
+                    ["copies", { "int": 1 }],
+                    ["rush", { "bool": false }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ana" }], ["title", { "str": "atlas" }]]
+                  }
+                }
+              ]
+            ],
+            "output": { "tag": "refused", "fields": [["reason", { "str": "member suspended" }]] }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "suspended", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "Atlas" }],
+                    ["copies", { "int": 1 }],
+                    ["rush", { "bool": false }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ben" }], ["title", { "str": "atlas" }]]
+                  }
+                }
+              ]
+            ],
+            "output": { "tag": "refused", "fields": [["reason", { "str": "member suspended" }]] }
+          },
+          {
+            "inputs": [
+              [
+                "member",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["name", { "str": "ana" }],
+                    ["status", { "tag": "suspended", "fields": [] }],
+                    ["limit", { "int": 3 }]
+                  ]
+                }
+              ],
+              [
+                "loan",
+                {
+                  "tag": "",
+                  "fields": [
+                    ["title", { "str": "Atlas" }],
+                    ["copies", { "int": 1 }],
+                    ["rush", { "bool": false }]
+                  ]
+                }
+              ],
+              [
+                "hold",
+                {
+                  "some": {
+                    "tag": "",
+                    "fields": [["memberName", { "str": "ben" }], ["title", { "str": "maps" }]]
+                  }
+                }
+              ]
+            ],
+            "output": { "tag": "refused", "fields": [["reason", { "str": "member suspended" }]] }
+          }
+        ]
+      },
+      "errors": ["a shell calls the kernel (decide) exactly once"]
     }
   ]
 }

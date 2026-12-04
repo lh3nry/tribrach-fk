@@ -68,9 +68,14 @@ def loanInputs : List (List (String × Val)) :=
 def withCases (k : Kernel) (inputs : List (List (String × Val))) : Kernel :=
   { k with cases := inputs.map fun i => { inputs := i, output := eval (envOf i) k.body } }
 
+def loanShell : Shell := { checkedBy := "none (a conformance case)", steps := [
+  ⟨"lock", "the title"⟩, ⟨"read", "a hold on the title (hold)"⟩, ⟨"decide", "the kernel"⟩,
+  ⟨"write", "the loan, when lent"⟩, ⟨"unlock", "the title"⟩] }
+
 def loanKernel : Kernel := withCases
   { id := "conformance.loan.decide", lean := "Tribrach.Kernel.eval", theorem_ := "rfl",
-    decls := loanDecls, params := loanParams, result := .named "Answer", body := loanBody, cases := [] }
+    decls := loanDecls, params := loanParams, result := .named "Answer", body := loanBody, cases := [],
+    shell := some loanShell }
   loanInputs
 
 /-! ## Scalars in, scalar out -/
@@ -85,6 +90,8 @@ def flagKernel : Kernel := withCases
 
 /-! ## Malformed kernels -/
 
+def twice : Shell := { checkedBy := "rfl", steps := [⟨"lock", "the title"⟩, ⟨"decide", "the kernel"⟩, ⟨"decide", "the kernel again"⟩, ⟨"unlock", "the title"⟩] }
+
 def malformed : List (String × Kernel) := [
   ("unknown-parameter", { loanKernel with body := .get (.var "patron") "name" }),
   ("eq-across-types", { loanKernel with
@@ -96,7 +103,8 @@ def malformed : List (String × Kernel) := [
   ("get-on-optional", { loanKernel with body := .mk "Answer" "held" [("by", .get (.var "hold") "memberName")] }),
   ("wrong-result", { loanKernel with body := .bool true }),
   ("unknown-type", { loanKernel with params := loanParams ++ [⟨"x", .named "Shelf"⟩] }),
-  ("declared-twice", { loanKernel with decls := loanDecls ++ [.enum "Speed" ["slow"]] })]
+  ("declared-twice", { loanKernel with decls := loanDecls ++ [.enum "Speed" ["slow"]] }),
+  ("shell-decides-twice", { loanKernel with shell := some twice })]
 
 def kernels : List Kernel := [loanKernel, flagKernel]
 

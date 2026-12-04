@@ -1295,6 +1295,11 @@ def k_type_errors(k):
     errs = [f"{n} is declared twice" for n in dict.fromkeys(n for n in names if names.count(n) > 1)]
     errs += [f"parameter {n} appears twice" for n in dict.fromkeys(n for n in pnames if pnames.count(n) > 1)]
     errs += [f"unknown type {k_render(t)}" for t in field_tys + [p["type"] for p in k["params"]] + [k["result"]] if not ty_ok(t)]
+    if "shell" in k:
+        steps = k["shell"]["steps"]
+        errs += [f"unknown shell step {st['step']}" for st in steps if st["step"] not in ("lock", "read", "decide", "write", "unlock")]
+        if sum(st["step"] == "decide" for st in steps) != 1:
+            errs.append("a shell calls the kernel (decide) exactly once")
     try:
         t = k_infer(k["decls"], k["params"], k["body"])
         if t != k["result"]:
