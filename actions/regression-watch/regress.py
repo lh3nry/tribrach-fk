@@ -1,6 +1,6 @@
 """What regression-watch should do with the repository's issues.
 
-    python3 regress.py plan DIFF HEAD OPEN [--fail-on weaker,refuted]
+    python3 regress.py plan DIFF HEAD OPEN [--fail-on weaker,refuted] [--baseline NAME]
                             [--reports REPORTS --triage TRIAGE] [--run URL]
     python3 regress.py apply PLAN REPO LABEL      # needs GH_TOKEN; uses gh api
 
@@ -35,11 +35,17 @@ def marker_key(body):
     return body[start + len("<!-- tribrach-regression:"):body.find(" -->", start)]
 
 
-def claim_issue(key, entry, claim, run):
+def sentence(text):
+    text = text.strip()
+    return text if text.endswith((".", "!", "?")) else text + "."
+
+
+def claim_issue(key, entry, claim, run, baseline=""):
     base = (entry.get("base") or {}).get("level", "absent")
     head = (entry.get("head") or {}).get("level", "absent")
-    name = (claim.get("headline") or claim.get("statement") or key).rstrip(". ")
-    lines = [MARK.format(key), f"**{name}** was {base} at the baseline and is {head} now.", "",
+    name = (claim.get("headline") or claim.get("subject") or claim.get("statement") or key).rstrip(". ")
+    since = f" in `{baseline}`" if baseline else " at the baseline"
+    lines = [MARK.format(key), f"**{name}** was {base}{since} and is {head} now.", "",
              f"**Claim:** {claim.get('statement', key)}"]
     if claim.get("source"):
         lines.append(f"**Evidence:** {claim['source']}" + (f" ({claim['scope']})" if claim.get("scope") else ""))
@@ -52,14 +58,14 @@ def claim_issue(key, entry, claim, run):
     lines += ["", "This issue is updated on each run and closed when the claim is back to its baseline level."]
     if run:
         lines.append(f"Last run: {run}")
-    return {"key": key, "title": f"Regression: {name} is {head}", "body": "\n".join(lines) + "\n"}
+    return {"key": key, "title": f"Regression: {name} is {head}" + (f" since {baseline}" if baseline else ""), "body": "\n".join(lines) + "\n"}
 
 
-def report_issue(rep, res, run):
+def report_issue(rep, res, run, baseline=""):
     key = f"report:{rep['id']}"
     lines = [MARK.format(key),
              f"**A fixed bug is back.** Report `{rep['id']}` was closed as `{rep['triage']}`, "
-             f"and triage now reads it as `{res['verdict']}`: {res['reason']}", ""]
+             f"and triage now reads it as `{res['verdict']}`. Triage says: {sentence(res['reason'])}", ""]
     if rep.get("note"):
         lines += [f"> {rep['note']}", ""]
     replay = {k: rep[k] for k in ("start", "ops", "observed") if k in rep}
@@ -71,12 +77,12 @@ def report_issue(rep, res, run):
     return {"key": key, "title": f"Regression: fixed bug {rep['id']} is back", "body": "\n".join(lines) + "\n"}
 
 
-def plan(diff, head, open_issues, fail_on, reports=None, triage=None, run=""):
+def plan(diff, head, open_issues, fail_on, reports=None, triage=None, run="", baseline=""):
     now = claims(head)
     wanted = []
     for e in diff.get("entries", []):
         if set(e.get("changes", [])) & fail_on:
-            wanted.append(claim_issue(e["key"], e, now.get(e["key"], {}), run))
+            wanted.append(claim_issue(e["key"], e, now.get(e["key"], {}), run, baseline))
     if reports is not None and triage is not None:
         verdicts = {r["report"]: r for r in triage}
         for rep in reports:
@@ -120,7 +126,7 @@ if __name__ == "__main__":
                               {c.strip() for c in arg("--fail-on", "weaker,refuted").split(",") if c.strip()},
                               load(arg("--reports")) if arg("--reports") else None,
                               [json.loads(l) for l in open(triage) if l.startswith("{")] if triage else None,
-                              arg("--run", "")), indent=2))
+                              arg("--run", ""), arg("--baseline", "")), indent=2))
     elif len(sys.argv) == 5 and sys.argv[1] == "apply":
         apply(load(sys.argv[2]), sys.argv[3], sys.argv[4])
     else:
