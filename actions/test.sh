@@ -108,4 +108,43 @@ parents=$(cd "$tmp/repo" && sh "$root/actions/pr-check/merge-parents.sh" "$base"
 expect "$parents" "$rule $ops" "the sides are the pull request's own merge parents"
 parents=$(cd "$tmp/repo" && sh "$root/actions/pr-check/merge-parents.sh" "$base" "$rule")
 expect "$parents" "" "a pull request with no merge commit has no sides"
+# Regression watch: a claim weaker than the baseline opens one issue with its
+# trace and fix; the same claim on the next run updates that issue; back at
+# the baseline it is closed; a closed bug report that no longer gets its
+# verdict opens a "fixed bug is back" issue.
+rw="$root/actions/regression-watch/regress.py"
+(cd "$root/examples/payment-retry" && lake exe report --json) > "$tmp/rw-base.json"
+python3 - "$tmp" <<'PY2'
+import json, sys
+d = json.load(open(sys.argv[1] + "/rw-base.json"))
+for sec in d["sections"]:
+    for c in sec["claims"]:
+        if c.get("subject") == "Unique key":
+            c["level"] = "refuted"
+            c["trace"] = ["first `charge`: claims the key", "second `charge`: claims the key"]
+            c["fix"] = "Claim the key before charging."
+json.dump(d, open(sys.argv[1] + "/rw-head.json", "w"))
+PY2
+(cd "$root/examples/payment-retry" && lake exe report diff "$tmp/rw-base.json" "$tmp/rw-head.json" --json) > "$tmp/rw-diff.json" || true
+echo '[]' > "$tmp/rw-open.json"
+python3 "$rw" plan "$tmp/rw-diff.json" "$tmp/rw-head.json" "$tmp/rw-open.json" > "$tmp/rw-plan.json"
+expect "$(python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); print(len(p["open"]), len(p["update"]), len(p["close"]))' "$tmp/rw-plan.json")" "1 0 0" "a refuted claim opens one issue"
+python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["open"][0]["body"])' "$tmp/rw-plan.json" > "$tmp/rw-body.md"
+has "was checked at the baseline and is refuted now" "$tmp/rw-body.md" "it says what changed"
+has "Claim the key before charging" "$tmp/rw-body.md" "with the fix"
+has "tribrach-regression:" "$tmp/rw-body.md" "and a marker to find it again"
+python3 -c 'import json,sys; b=json.load(open(sys.argv[1]))["open"][0]["body"]; print(json.dumps([{"number": 7, "body": b}, {"number": 9, "body": "a person'"'"'s issue"}]))' "$tmp/rw-plan.json" > "$tmp/rw-open.json"
+python3 "$rw" plan "$tmp/rw-diff.json" "$tmp/rw-head.json" "$tmp/rw-open.json" > "$tmp/rw-plan.json"
+expect "$(python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); print(len(p["open"]), [u["number"] for u in p["update"]], len(p["close"]))' "$tmp/rw-plan.json")" "0 [7] 0" "the next run updates the same issue"
+(cd "$root/examples/payment-retry" && lake exe report diff "$tmp/rw-base.json" "$tmp/rw-base.json" --json) > "$tmp/rw-same.json" || true
+python3 "$rw" plan "$tmp/rw-same.json" "$tmp/rw-base.json" "$tmp/rw-open.json" > "$tmp/rw-plan.json"
+expect "$(python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); print(len(p["open"]), len(p["update"]), [c["number"] for c in p["close"]])' "$tmp/rw-plan.json")" "0 0 [7]" "back at the baseline it is closed, and a person's issue is left alone"
+(cd "$root/examples/payment-retry" && lake exe triage --json reports.json) > "$tmp/rw-triage.jsonl" 2> /dev/null || true
+echo '[]' > "$tmp/rw-open.json"
+python3 "$rw" plan "$tmp/rw-same.json" "$tmp/rw-base.json" "$tmp/rw-open.json" --reports "$root/examples/payment-retry/reports.json" --triage "$tmp/rw-triage.jsonl" > "$tmp/rw-plan.json"
+expect "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["open"]))' "$tmp/rw-plan.json")" "0" "reports that keep their verdicts open nothing"
+sed 's/"verdict":"code-bug"/"verdict":"cannot-reproduce"/' "$tmp/rw-triage.jsonl" > "$tmp/rw-triage-back.jsonl"
+python3 "$rw" plan "$tmp/rw-same.json" "$tmp/rw-base.json" "$tmp/rw-open.json" --reports "$root/examples/payment-retry/reports.json" --triage "$tmp/rw-triage-back.jsonl" > "$tmp/rw-plan.json"
+expect "$(python3 -c 'import json,sys; print([o["title"] for o in json.load(open(sys.argv[1]))["open"]])' "$tmp/rw-plan.json")" "['Regression: fixed bug charged-twice is back']" "a report that loses its verdict opens a fixed-bug-is-back issue"
+
 rm -rf "$tmp"

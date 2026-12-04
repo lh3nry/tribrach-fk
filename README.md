@@ -182,6 +182,34 @@ jobs:
           evidence: report                # optional: list the rules a bug breaks
 ```
 
+**Regressions on main** (`actions/regression-watch`): after each push to the
+default branch, compares the evidence report with a committed baseline report.
+A claim that got weaker than its baseline (`fail-on`, default `weaker,refuted`)
+opens one issue with what changed, the shortest failing case, the fix and the
+owners. The next run updates that issue instead of opening another, and closes
+it once the claim is back at its baseline level. With `reports`, a closed bug
+report whose triage verdict changes opens "fixed bug ... is back". Issues are
+found again by a hidden marker, so issues people opened are left alone.
+
+```yaml
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  issues: write
+jobs:
+  regressions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: tribrach-dev/tribrach/actions/regression-watch@<commit>
+        with:
+          project: path/to/lean/project
+          baseline: path/to/baseline-report.json   # `lake exe report --json`
+          reports: path/to/reports.json            # optional: fixed bugs to keep fixed
+```
+
 Core runs the PR check on `examples/booking-race` and issue triage on its
 own issues labelled `demo:triage` (the to-do model in
 `examples/feedback-triage`) and `demo:triage-race` (the double charge in
@@ -189,7 +217,8 @@ own issues labelled `demo:triage` (the to-do model in
 fixtures in CI, with a bug, a malformed report, an issue with no report, a
 race (payment-retry's double charge, with its steps, fix and broken rule),
 weaker and revised claims, and a merge whose rule and breaking change come
-from different sides. `examples/event-feed/pr/comment.md` is the
+from different sides, and regression-watch opening, updating and closing
+issues and spotting a fixed bug that is back. `examples/event-feed/pr/comment.md` is the
 comment the PR check posts on a pull request that adds a racing design.
 
 The reusable workflow `.github/workflows/evidence-check.yml` does the same
