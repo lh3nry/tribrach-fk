@@ -1,9 +1,13 @@
 #!/bin/sh
 # Runs the actions' scripts on fixtures (CI calls it after building
-# examples/feedback-triage). Positive and expected-fail cases:
+# examples/feedback-triage and examples/payment-retry). Positive and
+# expected-fail cases:
 #  - an issue with a duplicate-id report triages as a bug, with its labels;
 #  - an issue whose report isn't JSON triages as need-info (malformed);
 #  - an issue with no report is skipped;
+#  - a double charge in a ```json block is a bug that reproduces at once,
+#    with the race's steps, its fix and the rule it breaks; rules from
+#    another project don't match;
 #  - a diff where a claim got weaker annotates an error, a revision a notice.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -35,6 +39,28 @@ expect "$(cat "$tmp/bad/outcome")" need-info "a report that isn't JSON needs inf
 has "isn't valid JSON (line 1" "$tmp/bad/digest.md" "its digest says where the JSON breaks"
 python3 "$root/actions/issue-triage/issue.py" pull "$tmp/none.json" "$tmp/none" > /dev/null
 expect "$(cat "$tmp/none/reports.json")" "[]" "an issue with no report is skipped"
+
+# A race: payment-retry's double charge, attached as a plain ```json block.
+python3 - "$fixture" "$tmp" <<'PY2'
+import json, sys
+e = json.load(open(sys.argv[1]))
+report = {"model": "payment-retry.v1", "start": {"charges": 0},
+          "ops": [{"op": "charge"}, {"op": "charge"}], "observed": {"charges": 2}}
+e["issue"]["body"] = "### What happened?\n\nCharged twice.\n\n```json\n" + json.dumps(report) + "\n```\n"
+json.dump(e, open(sys.argv[2] + "/race.json", "w"))
+PY2
+python3 "$root/actions/issue-triage/issue.py" pull "$tmp/race.json" "$tmp/race" > /dev/null
+(cd "$root/examples/payment-retry" && lake exe triage --json "$tmp/race/reports.json") > "$tmp/race/triage.jsonl"
+(cd "$root/examples/payment-retry" && lake exe report --json) > "$tmp/race/evidence.json"
+python3 "$root/actions/issue-triage/issue.py" digest "$tmp/race" --evidence "$tmp/race/evidence.json" > /dev/null
+expect "$(cat "$tmp/race/outcome")" bug "a double charge in a json block is a bug"
+has "Reproduces when run at once" "$tmp/race/digest.md" "its digest shows the race"
+has "second .charge.: finds none" "$tmp/race/digest.md" "with the race's steps"
+has "unique index" "$tmp/race/digest.md" "and the fix"
+has "at once): Check then insert is refuted" "$tmp/race/digest.md" "and the rule it breaks, refuted for the design that races"
+python3 "$root/actions/issue-triage/issue.py" digest "$tmp/bug" --evidence "$tmp/race/evidence.json" > /dev/null
+if grep -q "Rules this breaks" "$tmp/bug/digest.md"; then echo "FAIL another model's rules matched"; exit 1; fi
+echo "ok   rules from another project's report don't match"
 
 cat > "$tmp/diff.json" <<'JSON'
 {"format": "tribrach.evidence-diff.v1", "entries": [

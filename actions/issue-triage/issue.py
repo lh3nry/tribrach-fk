@@ -2,12 +2,17 @@
 
     python3 issue.py pull EVENT OUT [--model ID]   # -> OUT/reports.json
     lake exe triage --json OUT/reports.json > OUT/triage.jsonl
-    python3 issue.py digest OUT [--rules-url URL]  # -> OUT/digest.md, labels, outcome, group
+    python3 issue.py digest OUT [--rules-url URL] [--evidence REPORT.json]
+                                                   # -> OUT/digest.md, labels, outcome, group
 
 `pull` reads the issue from the Actions event file, finds the fenced
-```tribrach-report block and wraps it in a tribrach.report.v1 envelope. Only
+```tribrach-report block (or a ```json block holding an object with `ops`) and wraps it in a tribrach.report.v1 envelope. Only
 the report and where it came from are kept; nothing else in the issue is.
 The body is untrusted: it is parsed as JSON and never run.
+
+`digest` adds, when triage found one, the race that reproduces the report
+(variant, steps, the rule it breaks, the fix), and with `--evidence` the
+claims in the project's evidence report that name the broken rule.
 """
 import json
 import pathlib
@@ -37,6 +42,15 @@ def envelope(issue, model):
     why the report can't be read (or None)."""
     body = issue.get("body") or ""
     m = re.search(r"```tribrach-report\s*\n(.*?)\n```", body, re.S)
+    if not m:
+        # A plain ```json block counts when it is a report: an object with ops.
+        for j in re.finditer(r"```json\s*\n(.*?)\n```", body, re.S):
+            try:
+                if isinstance(json.loads(j.group(1)), dict) and "ops" in json.loads(j.group(1)):
+                    m = j
+                    break
+            except json.JSONDecodeError:
+                pass
     if not m:
         return None, None
     env = {"format": "tribrach.report.v1", "id": f"github-issue-{issue['number']}",
@@ -72,7 +86,26 @@ def pull(event, out, model):
     print("report found" if env else "no report attached")
 
 
-def digest(out, rules_url):
+def quoted(texts):
+    """The rule names quoted in triage's evidence, such as breaks "x"."""
+    return [q for t in texts for q in re.findall(r'"([^"]+)"', t)]
+
+
+def broken_rules(evidence_file, names):
+    """Claims in a tribrach.evidence.v1 report that name a broken rule."""
+    if not evidence_file or not names:
+        return []
+    report = json.loads(pathlib.Path(evidence_file).read_text())
+    found = []
+    for sec in report.get("sections", []):
+        for c in sec.get("claims", []):
+            text = " ".join(str(c.get(k, "")) for k in ("headline", "statement", "subject")).lower()
+            if any(n.lower() in text for n in names) and c not in found:
+                found.append(c)
+    return found
+
+
+def digest(out, rules_url, evidence_file=""):
     rep = json.loads((out / "reports.json").read_text())[0]
     res = next(json.loads(l) for l in (out / "triage.jsonl").read_text().splitlines() if l.startswith("{"))
     verdict = res["verdict"]
@@ -91,6 +124,19 @@ def digest(out, rules_url):
         "Counted signals: " + (", ".join(f"{g['name'].replace('-', ' ')} {g['count']}"
                                         for g in res["confidence"]["signals"]) or "none"),
     ]
+    race = res.get("atOnce")
+    if race:
+        lines += ["", f"**Reproduces when run at once** ({race['variant']}):", ""]
+        lines += [f"{i}. {step}" for i, step in enumerate(race["trace"], 1)]
+        lines += [f"{len(race['trace']) + 1}. ends there: {race['problem']}"]
+        if race.get("fix"):
+            lines += ["", f"**Fix:** {race['fix']}"]
+    names = quoted(res["evidence"] + ([race["problem"]] if race else []))
+    claims = broken_rules(evidence_file, names)
+    if claims:
+        lines += ["", "**Rules this breaks** (from the project's evidence report):", ""]
+        lines += [f"- {c.get('headline') or c.get('statement')}: {c.get('subject', 'the claim')} is "
+                  f"{c.get('level')} ({c.get('source')})" for c in claims]
     if verdict == "expectation-mismatch" and rules_url:
         lines += ["", f"What the rules say, in plain words: {rules_url}"]
     if verdict == "code-bug":
@@ -114,6 +160,6 @@ if __name__ == "__main__":
     if cmd == "pull" and len(sys.argv) >= 4:
         pull(sys.argv[2], pathlib.Path(sys.argv[3]), arg("--model"))
     elif cmd == "digest" and len(sys.argv) >= 3:
-        digest(pathlib.Path(sys.argv[2]), arg("--rules-url"))
+        digest(pathlib.Path(sys.argv[2]), arg("--rules-url"), arg("--evidence"))
     else:
         sys.exit(__doc__)
