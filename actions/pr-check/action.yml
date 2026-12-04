@@ -44,7 +44,8 @@ inputs:
   sides:
     description: >-
       "auto" to also report each branch merged into the pull request alone:
-      the parents of its newest merge commit, each named by its pull request
+      the parents of the newest merge commit on its head branch (first-parent
+      history, not on the base), each named by its pull request
       when it is one. Builds the report once per parent.
     default: ""
   comment:
@@ -116,15 +117,16 @@ runs:
         PROJECT: ${{ inputs.project }}
         FAIL_ON: ${{ inputs.fail-on }}
         BASE: ${{ github.event.pull_request.base.sha }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         GH_TOKEN: ${{ inputs.token }}
         REPO: ${{ github.repository }}
       run: |
         export PATH="$HOME/.elan/bin:$PATH"
-        merge=$(git rev-list --merges --max-count=1 "$BASE..HEAD")
-        if [ -z "$merge" ]; then echo "No merge commit in this pull request."; exit 0; fi
+        parents=$(sh "$GITHUB_ACTION_PATH/merge-parents.sh" "$BASE" "$HEAD_SHA")
+        if [ -z "$parents" ]; then echo "No merge commit in this pull request."; exit 0; fi
         args=()
         i=0
-        for p in $(git rev-list --parents -n 1 "$merge" | cut -d' ' -f2-); do
+        for p in $parents; do
           i=$((i + 1))
           label=$(gh api "repos/$REPO/commits/$p/pulls" --jq '.[0].number // empty' 2>/dev/null || true)
           label=${label:+#$label}
