@@ -149,10 +149,13 @@ jobs:
 ```
 
 **Issues** (`actions/issue-triage`): reads the report an app attached to an
-issue (a fenced `tribrach-report` block), replays it against the model, and
-keeps one digest comment: the outcome (bug, intended, not covered, need
-info) with its counted confidence, and for a bug the replay as a ready-made
-test case. It labels the issue `triage:<outcome>`, `triage:<verdict>` and
+issue (a fenced `tribrach-report` block, or a `json` block holding an object
+with `ops`), replays it against the model, and keeps one digest comment: the
+outcome (bug, intended, not covered, need info) with its counted confidence,
+and for a bug the replay as a ready-made test case. A bug that only happens
+when operations run at once also gets the race's steps and its fix, and with
+`evidence: report` the digest lists the rules it breaks from the project's
+evidence report. It labels the issue `triage:<outcome>`, `triage:<verdict>` and
 `group:<trace>`, and links earlier issues with the same trace. The issue
 body is untrusted: it is parsed as JSON and never run.
 
@@ -172,13 +175,15 @@ jobs:
       - uses: tribrach-dev/tribrach/actions/issue-triage@<commit>
         with:
           project: path/to/lean/project   # has a `triage` executable
+          evidence: report                # optional: list the rules a bug breaks
 ```
 
 Core runs the PR check on `examples/booking-race` and issue triage on its
 own issues labelled `demo:triage` (the to-do model in
 `examples/feedback-triage`). `actions/test.sh` runs both actions' scripts on
-fixtures in CI, with a bug, a malformed report, an issue with no report, and
-weaker and revised claims. `examples/event-feed/pr/comment.md` is the
+fixtures in CI, with a bug, a malformed report, an issue with no report, a
+race (payment-retry's double charge, with its steps, fix and broken rule),
+and weaker and revised claims. `examples/event-feed/pr/comment.md` is the
 comment the PR check posts on a pull request that adds a racing design.
 
 The reusable workflow `.github/workflows/evidence-check.yml` does the same

@@ -2,9 +2,11 @@
 # model, and keep one digest comment and its labels up to date.
 #
 # The report is a fenced ```tribrach-report block in the issue body (an issue
-# form can ask for it). The digest leads with the outcome (bug, intended,
+# form can ask for it), or a ```json block holding an object with `ops`. The digest leads with the outcome (bug, intended,
 # not covered, need info) and its counted confidence; a bug carries its
-# replay as a ready-made test case.
+# replay as a ready-made test case; a bug that only happens when operations
+# run at once carries the race's steps and its fix; and with `evidence`, the
+# rules it breaks, from the project's evidence report.
 #
 #   on:
 #     issues:
@@ -42,6 +44,12 @@ inputs:
   rules-url:
     description: A link to the rules in plain words, shown when the app followed them. Optional.
     default: ""
+  evidence:
+    description: >-
+      Where to find the rules a bug breaks: a tribrach.evidence.v1 file
+      (relative to the repository root), or "report" to run the project's
+      `report` executable. Optional.
+    default: ""
   labels:
     description: Add triage:<outcome>, triage:<verdict> and group:<trace> labels ("true" or "false").
     default: "true"
@@ -71,6 +79,7 @@ runs:
         PROJECT: ${{ inputs.project }}
         MODEL: ${{ inputs.model }}
         RULES_URL: ${{ inputs.rules-url }}
+        EVIDENCE: ${{ inputs.evidence }}
       run: |
         export PATH="$HOME/.elan/bin:$PATH"
         out="$RUNNER_TEMP/tribrach-triage"
@@ -81,7 +90,15 @@ runs:
         fi
         (cd "$PROJECT" && lake build triage)
         (cd "$PROJECT" && lake exe triage --json "$out/reports.json") > "$out/triage.jsonl"
-        python3 "$GITHUB_ACTION_PATH/issue.py" digest "$out" --rules-url "$RULES_URL"
+        evidence=""
+        if [ "$EVIDENCE" = "report" ]; then
+          (cd "$PROJECT" && lake build report)
+          (cd "$PROJECT" && lake exe report --json) > "$out/evidence.json"
+          evidence="$out/evidence.json"
+        elif [ -n "$EVIDENCE" ]; then
+          evidence="$GITHUB_WORKSPACE/$EVIDENCE"
+        fi
+        python3 "$GITHUB_ACTION_PATH/issue.py" digest "$out" --rules-url "$RULES_URL" --evidence "$evidence"
         cat "$out/digest.md" >> "$GITHUB_STEP_SUMMARY"
         echo "outcome=$(cat "$out/outcome")" >> "$GITHUB_OUTPUT"
     - name: Post or update the digest
