@@ -1,0 +1,125 @@
+# Tribrach PR check: what a pull request does to the project's evidence.
+#
+# Builds the evidence report (`lake exe report --json`) on the pull request
+# and on its base, compares them (`lake exe report diff`), and writes what
+# changed to the job summary, to one pull request comment it keeps up to
+# date, and as annotations on the run. Fails when a change named in
+# `fail-on` happens (by default, a claim got weaker or refuted).
+#
+#   on: pull_request
+#   permissions:
+#     contents: read
+#     pull-requests: write
+#   jobs:
+#     tribrach:
+#       runs-on: ubuntu-latest
+#       steps:
+#         - uses: actions/checkout@v4
+#           with:
+#             fetch-depth: 0
+#         - uses: tribrach-dev/tribrach/actions/pr-check@<commit>
+#           with:
+#             project: path/to/lean/project   # has a `report` executable
+#
+# Only shell steps and the `gh` CLI that runners ship with. On a pull request
+# from a fork the token can't comment, so only the summary and annotations
+# are written.
+name: Tribrach PR check
+description: Compare a pull request's Tribrach evidence with its base, and comment on what changed.
+branding:
+  icon: check-circle
+  color: blue
+
+inputs:
+  project:
+    description: The Lake project (relative to the repository root) with a `report` executable.
+    default: "."
+  owners:
+    description: An owners file (tribrach.owners.v1), relative to the repository root. Optional.
+    default: ""
+  fail-on:
+    description: Changes that fail the check, comma-separated (refuted, weaker, revised, removed, …).
+    default: weaker,refuted
+  comment:
+    description: Post or update a comment on the pull request ("true" or "false").
+    default: "true"
+  token:
+    description: Token for the comment.
+    default: ${{ github.token }}
+
+outputs:
+  status:
+    description: 0 when nothing named in fail-on happened.
+    value: ${{ steps.diff.outputs.status }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install elan
+      shell: bash
+      run: |
+        if ! command -v lake > /dev/null; then
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+        fi
+    - name: Report on the base
+      shell: bash
+      env:
+        PROJECT: ${{ inputs.project }}
+        BASE: ${{ github.event.pull_request.base.sha }}
+      run: |
+        export PATH="$HOME/.elan/bin:$PATH"
+        git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
+        # A base without the project or its report compares as an empty report.
+        if (cd "$RUNNER_TEMP/base/$PROJECT" && lake build report && lake exe report --json > "$RUNNER_TEMP/base.json"); then :; else
+          echo '{"format": "tribrach.evidence.v1", "title": "No report on the base", "level": "proved", "sections": []}' > "$RUNNER_TEMP/base.json"
+        fi
+    - name: Report on the pull request
+      shell: bash
+      env:
+        PROJECT: ${{ inputs.project }}
+        HEAD: ${{ github.event.pull_request.head.sha }}
+      run: |
+        export PATH="$HOME/.elan/bin:$PATH"
+        cd "$PROJECT"
+        lake build report
+        lake exe report --json --commit "$HEAD" > "$RUNNER_TEMP/head.json"
+    - name: Compare
+      id: diff
+      shell: bash
+      env:
+        PROJECT: ${{ inputs.project }}
+        OWNERS: ${{ inputs.owners }}
+        FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        export PATH="$HOME/.elan/bin:$PATH"
+        cd "$PROJECT"
+        owners=()
+        if [ -n "$OWNERS" ]; then owners=(--owners "$GITHUB_WORKSPACE/$OWNERS"); fi
+        status=0
+        lake exe report diff "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/head.json" --comment --fail-on "$FAIL_ON" "${owners[@]}" > "$RUNNER_TEMP/comment.md" || status=$?
+        lake exe report diff "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/head.json" --json "${owners[@]}" > "$RUNNER_TEMP/diff.json" || true
+        cat "$RUNNER_TEMP/comment.md" >> "$GITHUB_STEP_SUMMARY"
+        python3 "$GITHUB_ACTION_PATH/annotate.py" "$RUNNER_TEMP/diff.json" "$FAIL_ON"
+        echo "status=$status" >> "$GITHUB_OUTPUT"
+    - name: Comment on the pull request
+      if: inputs.comment == 'true' && github.event.pull_request.head.repo.full_name == github.repository
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        REPO: ${{ github.repository }}
+        PR: ${{ github.event.pull_request.number }}
+      run: |
+        marker='<!-- tribrach-evidence-check -->'
+        id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n 1)
+        if [ -n "$id" ]; then
+          gh api -X PATCH "repos/$REPO/issues/comments/$id" -F "body=@$RUNNER_TEMP/comment.md" > /dev/null
+        else
+          gh api "repos/$REPO/issues/$PR/comments" -F "body=@$RUNNER_TEMP/comment.md" > /dev/null
+        fi
+    - name: Fail on the changes named in fail-on
+      if: steps.diff.outputs.status != '0'
+      shell: bash
+      run: |
+        echo "Evidence changed in a way fail-on names; see the job summary."
+        exit 1
