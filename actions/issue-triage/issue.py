@@ -135,7 +135,7 @@ def digest(out, rules_url, evidence_file=""):
     claims = broken_rules(evidence_file, names)
     if claims:
         lines += ["", "**Rules this breaks** (from the project's evidence report):", ""]
-        lines += [f"- {c.get('headline') or c.get('statement')}: {c.get('subject', 'the claim')} is "
+        lines += [f"- {(c.get('headline') or c.get('statement') or '').rstrip('. ')}: {c.get('subject', 'the claim')} is "
                   f"{c.get('level')} ({c.get('source')})" for c in claims]
     if verdict == "expectation-mismatch" and rules_url:
         lines += ["", f"What the rules say, in plain words: {rules_url}"]
