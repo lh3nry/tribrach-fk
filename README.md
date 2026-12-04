@@ -40,7 +40,7 @@ Everything below is in this repo, built by `lake build` and checked in CI.
 
 | Area | Modules | What it does |
 | --- | --- | --- |
-| Models and proofs | `Model`, `Relation`, `Interleave`, `Cards` | A model is a state, its rules and its operations; each operation is proved to keep the rules, and any sequence follows. Relational contracts allow refusals, failures and several outcomes; interleaving search finds races between steps; rule cards show each rule at work against seeded bugs. |
+| Models and proofs | `Model`, `Relation`, `Interleave`, `Cards`, `Conflicts` | A model is a state, its rules and its operations; each operation is proved to keep the rules, and any sequence follows. Relational contracts allow refusals, failures and several outcomes; interleaving search finds races between steps; rule cards show each rule at work against seeded bugs; the conflict check finds rules no outcome can satisfy together. |
 | Links to code | `Link`, `Export`, `Package`, `Oracle` | Lean definitions linked to host symbols, with stamps for drift. A project's exporter writes the manifest, replay vectors and dependency graph that instruments read, so instruments never read Lean. The oracle generates fresh random or exhaustive vectors on demand. |
 | Contracts and change | `Contract`, `Impact`, `Version` | Stable contract ids and revisions; when one changes, every contract that relied on it gets a proved or derived verdict with a checked why tree. `Version` gives one change in both directions, with proofs that old and new readers and writers agree. |
 | Wire and schemas | `Schema`, `Pattern`, `Wire` | JSON types described once in Lean: the JSON Schema, the codecs, and pattern trees for strings all come from one description. |
@@ -81,6 +81,9 @@ builds. Good places to start:
   recovery, a backfill under concurrent writes, and whether each backfill's
   value passes the new checks (proved for rows the model writes, with
   exported fill cases that declare which rows must be refused);
+- `rule-conflicts`: two business rules that can't both hold (a refund
+  window and "no refunds after settlement"), found from the rules before
+  any code exists, and the fixed rule set that passes;
 - `booking-race`: a race found by interleaving search, and the report built
   from proofs, cards and searches;
 - `event-feed`: exact reproduction. The search finds the shortest
