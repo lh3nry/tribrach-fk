@@ -51,7 +51,9 @@ def main (args : List String) : IO UInt32 :=
 The reader itself is lenient: only `id`, `ops` and `observed` are required,
 and fields it doesn't use (`source`, `app`, `privacy`) are ignored. `format`,
 when present, must be `tribrach.report.v1`. `main` with `--json` prints one
-`tribrach.triage.v1` result per report (`schema/triage.schema.json`). A missing
+`tribrach.triage.v1` result per report (`schema/triage.schema.json`), with the
+plain `outcome` (bug, intended, not-covered, need-info) and a `confidence`
+counted from named signals (see `signals`). A missing
 `start` means the subject's initial state. `triage` is the verdict the report
 should get, so a project can keep sample reports as regression tests.
 
@@ -103,6 +105,32 @@ def Verdict.name : Verdict → String
   | .codeBug => "code-bug"
   | .expectationMismatch => "expectation-mismatch"
   | .cannotReproduce => "cannot-reproduce"
+
+/-- The plain answer a reporter or a support lead reads, one of four:
+
+- **bug:** the app broke a rule or left the model (`code-bug`);
+- **intended:** the app did what the rules say (`expectation-mismatch`);
+- **not-covered:** the rules don't say yet (`model-gap`);
+- **need-info:** the report can't be judged as sent (`malformed`,
+  `version-mismatch`, `cannot-reproduce`). -/
+inductive Outcome where
+  | bug
+  | intended
+  | notCovered
+  | needInfo
+  deriving BEq, Repr
+
+def Outcome.name : Outcome → String
+  | .bug => "bug"
+  | .intended => "intended"
+  | .notCovered => "not-covered"
+  | .needInfo => "need-info"
+
+def Verdict.outcome : Verdict → Outcome
+  | .codeBug => .bug
+  | .expectationMismatch => .intended
+  | .modelGap => .notCovered
+  | .malformed | .versionMismatch | .cannotReproduce => .needInfo
 
 /-- A report once it has been read. -/
 structure Report (m : Model) where
@@ -220,6 +248,65 @@ theorem kept_rules {m : Model} (sub : Subject m) (r : Report m)
     (h : sub.broken r.observed = []) : m.Inv r.observed :=
   sub.sound _ h
 
+/-- How many places two JSON values differ: object keys and array positions
+one level down, or 1 for two different scalars. -/
+def diffCount (a b : Json) : Nat :=
+  match a, b with
+  | .obj x, .obj y =>
+    let keys := (x.toArray.map (·.1) ++ y.toArray.map (·.1)).toList.eraseDups
+    keys.countP (fun k => (a.getObjValD k).compress != (b.getObjValD k).compress)
+  | .arr xs, .arr ys =>
+    (List.range (max xs.size ys.size)).countP (fun i =>
+      (xs[i]?.map (·.compress)) != (ys[i]?.map (·.compress)))
+  | _, _ => if a.compress == b.compress then 0 else 1
+
+/-- One counted signal behind a verdict. Only signals with a count above
+zero are listed. -/
+structure Signal where
+  name : String
+  count : Nat
+
+/-- The signals a report gives its verdict, counted from the replay:
+
+- `same-model-version`: the report names the model it was made with;
+- `operations-replayed`: operations replayed (every one is in the model);
+- `rules-broken`: rules the app's state breaks;
+- `places-differ-from-model`: places the app's state differs from the replay;
+- `expectation-given`: the user said what they expected;
+- `places-expected-differently`: places the expectation differs from the replay;
+- `pieces-missing-from-model`: operations or fields the model doesn't have;
+- `same-trace-reports`: other reports in the batch with the same group. -/
+def signals {m : Model} (sub : Subject m) (j : Json) (same : Nat := 0) : List Signal :=
+  let fromReport : List Signal :=
+    match Report.read sub j with
+    | .error _ => []
+    | .ok r =>
+      let gaps := r.gaps.length
+      let ops := r.knownOps
+      let model := m.run ops r.start
+      let enc := sub.encodeState
+      [ ⟨"same-model-version", if r.version == some sub.version then 1 else 0⟩,
+        ⟨"operations-replayed", if gaps == 0 then ops.length else 0⟩,
+        ⟨"rules-broken", if gaps == 0 then (sub.broken r.observed).length else 0⟩,
+        ⟨"places-differ-from-model",
+          if gaps == 0 then diffCount (enc r.observed) (enc model) else 0⟩,
+        ⟨"expectation-given", if r.expected.isSome then 1 else 0⟩,
+        ⟨"places-expected-differently",
+          match r.expected with
+          | some e => if gaps == 0 then diffCount (enc e) (enc model) else 0
+          | none => 0⟩,
+        ⟨"pieces-missing-from-model", gaps⟩ ]
+  (fromReport ++ [({ name := "same-trace-reports", count := same } : Signal)]).filter (·.count > 0)
+
+/-- Confidence from the signals: `need-info` is always `low`, since there
+is nothing to act on yet; otherwise `high` with three or more signals,
+`medium` with two and `low` with fewer. -/
+def confidence (o : Outcome) (sig : List Signal) : String :=
+  if o == .needInfo then "low"
+  else if sig.length ≥ 3 then "high"
+  else if sig.length == 2 then "medium"
+  else "low"
+
 /-- A key that is the same for reports with the same verdict and the same
 trace, so duplicates can be grouped. -/
 def groupKey (v : Verdict) (j : Json) : String :=
@@ -230,8 +317,9 @@ def groupKey (v : Verdict) (j : Json) : String :=
 /-- The machine-readable result for one report (`tribrach.triage.v1`). The
 report's `source` is passed through so a router can answer the original
 ticket. -/
-def result {m : Model} (sub : Subject m) (j : Json) : Json :=
+def result {m : Model} (sub : Subject m) (j : Json) (same : Nat := 0) : Json :=
   let (v, why) := classify sub j
+  let sig := signals sub j same
   let id := (j.getObjValAs? String "id").toOption.getD "(no id)"
   let source : List (String × Json) :=
     match j.getObjVal? "source" with
@@ -242,6 +330,11 @@ def result {m : Model} (sub : Subject m) (j : Json) : Json :=
     ("report", Json.str id),
     ("model", Json.str sub.version),
     ("verdict", Json.str v.name),
+    ("outcome", Json.str v.outcome.name),
+    ("confidence", Json.mkObj [
+      ("level", Json.str (confidence v.outcome sig)),
+      ("signals", Json.arr (sig.map (fun g =>
+        Json.mkObj [("name", Json.str g.name), ("count", toJson g.count)])).toArray)]),
     ("reason", Json.str why),
     -- A model gap lists each missing piece; other verdicts have one reason.
     ("evidence", toJson (if v == .modelGap then why.splitOn "; " else [why])),
@@ -260,7 +353,10 @@ def runFile {m : Model} (sub : Subject m) (path : String) (json : Bool := false)
     return 2
   | .ok arr => do
     let mut failures : Nat := 0
+    let groups := arr.toList.map (fun j => groupKey (classify sub j).1 j)
     for j in arr do
+      let g := groupKey (classify sub j).1 j
+      let same := groups.count g - 1
       -- Read the id and expected verdict leniently, so malformed reports
       -- can still be listed and checked.
       let id := (j.getObjValAs? String "id").toOption.getD "(no id)"
@@ -272,11 +368,12 @@ def runFile {m : Model} (sub : Subject m) (path : String) (json : Bool := false)
       if mark == "FAIL" then
         failures := failures + 1
       if json then
-        IO.println (result sub j).compress
+        IO.println (result sub j same).compress
         if mark == "FAIL" then
           IO.eprintln s!"FAIL {id}: {t.name}, expected {want.getD ""}"
       else
-        IO.println s!"{mark} {id}: {t.name} ({why})"
+        let sig := signals sub j same
+        IO.println s!"{mark} {id}: {t.outcome.name}, {confidence t.outcome sig} confidence ({t.name}: {why})"
     return (if failures == 0 then 0 else 1)
 
 /-- A ready-made command line: `[--json] [reports.json]`. -/

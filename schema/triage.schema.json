@@ -5,12 +5,36 @@
   "description": "One line of `triage --json` output.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["format", "report", "model", "verdict", "reason", "evidence", "group"],
+  "required": ["format", "report", "model", "verdict", "outcome", "confidence", "reason", "evidence", "group"],
   "properties": {
     "format": { "const": "tribrach.triage.v1" },
     "report": { "type": "string" },
     "model": { "type": "string" },
     "verdict": { "$ref": "#/$defs/verdict" },
+    "outcome": {
+      "enum": ["bug", "intended", "not-covered", "need-info"],
+      "description": "The plain answer: code-bug is bug, expectation-mismatch is intended, model-gap is not-covered, and malformed, version-mismatch and cannot-reproduce are need-info."
+    },
+    "confidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["level", "signals"],
+      "properties": {
+        "level": { "enum": ["high", "medium", "low"], "description": "need-info is always low; otherwise high with three or more signals, medium with two, low with fewer." },
+        "signals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "count"],
+            "properties": {
+              "name": { "enum": ["same-model-version", "operations-replayed", "rules-broken", "places-differ-from-model", "expectation-given", "places-expected-differently", "pieces-missing-from-model", "same-trace-reports"] },
+              "count": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      }
+    },
     "reason": { "type": "string" },
     "evidence": { "type": "array", "items": { "type": "string" } },
     "group": { "type": "string", "pattern": "^[a-z-]+-[0-9a-f]+$", "description": "Same for reports with the same verdict and trace." },

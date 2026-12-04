@@ -31,8 +31,10 @@ payloads. A ticket with no report attached is skipped and listed in
 
 `lake exe triage --json` (from `Tribrach.Triage`, with the to-do model from
 `examples/feedback-triage`) prints one `tribrach.triage.v1` result per report
-(`schema/triage.schema.json`): verdict, reason, evidence, the source passed
-through, and a `group` key that is the same for duplicate reports.
+(`schema/triage.schema.json`): verdict, the plain outcome (bug, intended,
+not-covered, need-info), a confidence counted from named signals, reason,
+evidence, the source passed through, and a `group` key that is the same for
+duplicate reports.
 
 ## Route: from a verdict to an action
 
@@ -54,14 +56,15 @@ everything with `expected/`.
 issue, the comment a bot would post (`out/digests/<issue>.md`) and its
 labels (`<issue>.labels`). Each digest has:
 
-- the verdict and what it means for the reporter;
-- the evidence;
+- the outcome, its confidence and the verdict, and what it means for the
+  reporter;
+- the evidence, and the counted signals behind the confidence;
 - for a code bug, the replay as a ready-made test case;
 - for an expectation mismatch, a link to the rule cards;
 - "Same trace as #12" when another issue has the same `group`.
 
-The labels are the route's labels plus `triage:<verdict>` and
-`group:<key>`, so duplicates can be found across runs.
+The labels are the route's labels plus `triage:<outcome>`,
+`triage:<verdict>` and `group:<key>`, so duplicates can be found across runs.
 
 [`workflows/triage-issues.yml`](workflows/triage-issues.yml) is a template
 for an app's repository. It runs on `issues: [opened, edited]` with only the
@@ -74,7 +77,8 @@ CI fills, triages, and then:
 - links earlier issues that carry the same group label.
 
 The issue body is treated as untrusted data: it is parsed as JSON and never
-interpolated into a shell command. Only GitHub-made actions are used. CI
+interpolated into a shell command. The job holds no secrets and can't push
+code (`contents: read`); the most it does is comment and label. Only GitHub-made actions are used. CI
 here runs the same path on `fixtures/issue-event.json`.
 
 ## Access

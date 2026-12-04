@@ -539,7 +539,14 @@ much smaller checker proved sound by `Why.check_sound`, re-verifies it.
 
 `Tribrach.Triage` replays a user's feedback report against a model and sorts
 it into one of six verdicts: `malformed`, `version-mismatch`, `model-gap`,
-`code-bug`, `expectation-mismatch` or `cannot-reproduce`.
+`code-bug`, `expectation-mismatch` or `cannot-reproduce`. Each verdict also
+has a plain outcome for the people who read it: `bug` (code-bug), `intended`
+(expectation-mismatch), `not-covered` (model-gap) or `need-info` (the other
+three). Confidence is counted, not guessed: each result lists the signals
+behind it (operations replayed, rules broken, places the app differs from the
+replay, an expectation given, reports with the same trace, and so on) with
+their counts. `need-info` is always low; otherwise three or more signals are
+high, two medium, fewer low.
 
 A project supplies a `Subject` for its `Model`:
 
@@ -563,7 +570,8 @@ Example: `examples/feedback-triage`.
   says where the report came from (service, ticket id), the app version, the
   model version and stamp, and the privacy labels the user saw.
 - `tribrach.triage.v1`, one result per report from `triage --json`
-  (`schema/triage.schema.json`). It gives the verdict, reason and evidence,
+  (`schema/triage.schema.json`). It gives the verdict, the outcome, the
+  confidence and its signals, the reason and evidence,
   the source passed through, and a `group` key shared by duplicate reports.
 
 Adapters for particular services, and the routing of verdicts to issue

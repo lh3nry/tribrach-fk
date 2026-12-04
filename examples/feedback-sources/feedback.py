@@ -165,9 +165,10 @@ def item_text(kind, rule, res, rep):
     replay = {k: rep[k] for k in ("start", "ops", "observed", "expected") if k in rep}
     src = res.get("source", {})
     lines = [
-        f"# [{res['verdict']}] {res['reason']}",
+        f"# [{res['outcome']}] {res['reason']}",
         "",
         f"Would create: {kind}",
+        f"Verdict: {res['verdict']}, {res['confidence']['level']} confidence",
         f"Labels: {', '.join(rule.get('labels', []))}",
         f"From: {src.get('service')} {src.get('ref')} {src.get('url', '')}".rstrip(),
         f"Model: {res['model']}  App: {rep.get('app', {}).get('version', '?')}",
@@ -214,11 +215,15 @@ def digest(out=OUT):
         rule = cfg["route"][verdict]
         lines = [
             MARKER,
-            f"**Tribrach triage: {verdict.replace('-', ' ')}**",
+            f"**Tribrach triage: {res['outcome']}** ({res['confidence']['level']} confidence;"
+            f" {verdict.replace('-', ' ')})",
             "",
             NEXT[verdict],
             "",
             *[f"- {e}" for e in res["evidence"]],
+            "",
+            "Counted signals: " + (", ".join(f"{g['name'].replace('-', ' ')} {g['count']}"
+                                            for g in res["confidence"]["signals"]) or "none"),
         ]
         if verdict == "expectation-mismatch" and cfg.get("rules_url"):
             lines += ["", f"What the rules say, in plain English: {cfg['rules_url']}"]
@@ -233,7 +238,8 @@ def digest(out=OUT):
         lines += ["", f"<sub>Model {res['model']} · group `{res['group']}` · "
                       "updated on each edit of this issue</sub>"]
         (folder / f"{src['ref']}.md").write_text("\n".join(lines) + "\n")
-        labels = list(rule.get("labels", [])) + [f"triage:{verdict}", f"group:{res['group']}"]
+        labels = list(rule.get("labels", [])) + [f"triage:{res['outcome']}", f"triage:{verdict}",
+                                                  f"group:{res['group']}"]
         (folder / f"{src['ref']}.labels").write_text(",".join(labels) + "\n")
     print(f"wrote {len(list(folder.glob('*.md')))} digests")
 

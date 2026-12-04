@@ -5,14 +5,14 @@ the operations they performed, the state it showed, and what they expected.
 Replaying that against the model sorts every report into one of these groups,
 checked in this order:
 
-| Triage | Meaning | Goes to |
-| --- | --- | --- |
-| `malformed` | The report can't be read (a missing or mistyped field) | The app team: the capture itself is broken |
-| `version-mismatch` | The report names another model version, so replaying it here proves nothing | Replay against that version, or drop |
-| `model-gap` | The report is well formed but shows something the model doesn't represent: an unknown operation or state field, named in the evidence | The architect: the model needs to grow first |
-| `code-bug` | The app did something the model doesn't allow, or broke a rule | Engineering, with a ready-made test case |
-| `expectation-mismatch` | The app followed the rules exactly; the user expected something else | The architect: a spec question, maybe a rule change or a guardrail |
-| `cannot-reproduce` | Nothing differs: the app, the model and the expectation agree | A dashboard, to spot missing context |
+| Triage | Outcome | Meaning | Goes to |
+| --- | --- | --- | --- |
+| `malformed` | need-info | The report can't be read (a missing or mistyped field) | The app team: the capture itself is broken |
+| `version-mismatch` | need-info | The report names another model version, so replaying it here proves nothing | Replay against that version, or drop |
+| `model-gap` | not-covered | The report is well formed but shows something the model doesn't represent: an unknown operation or state field, named in the evidence | The architect: the model needs to grow first |
+| `code-bug` | bug | The app did something the model doesn't allow, or broke a rule | Engineering, with a ready-made test case |
+| `expectation-mismatch` | intended | The app followed the rules exactly; the user expected something else | The architect: a spec question, maybe a rule change or a guardrail |
+| `cannot-reproduce` | need-info | Nothing differs: the app, the model and the expectation agree | A dashboard, to spot missing context |
 
 ```sh
 lake build
@@ -23,6 +23,13 @@ Triage itself is a library feature, `Tribrach.Triage`. This example only
 supplies the to-do model and a small adapter (`Todo/Triage.lean`) saying how
 its states and operations look in a report. Any project can do the same for
 its own model.
+
+The outcome is the plain answer a reporter reads. Each line also gives a
+confidence counted from named signals (operations replayed, rules broken,
+places the app differs from the replay, an expectation given, reports with
+the same trace): `need-info` is always low, otherwise three or more signals
+are high, two medium and fewer low. `--json` lists the signals and their
+counts.
 
 `reports.json` holds nine sample reports with the triage each should get; the
 command exits non-zero if any are sorted differently. The model is a tiny

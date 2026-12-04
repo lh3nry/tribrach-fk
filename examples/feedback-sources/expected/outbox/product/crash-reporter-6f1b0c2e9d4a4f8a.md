@@ -1,6 +1,7 @@
-# [expectation-mismatch] the app followed the rules; the user expected something else
+# [intended] the app followed the rules; the user expected something else
 
 Would create: tracker-card
+Verdict: expectation-mismatch, high confidence
 Labels: spec-question
 From: crash-reporter 6f1b0c2e9d4a4f8a
 Model: todo.v1  App: 2.2.9
