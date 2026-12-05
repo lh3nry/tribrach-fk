@@ -654,7 +654,7 @@ saw. `--require-approved` exits 1 unless every card is approved at its
 current stamp. Example: `examples/rule-cards` (REVIEW.md).
 
 **Rules from a spec.** `Tribrach.Spec` reads requirements from a Markdown
-spec (bold ids such as `- **FR-001**: …`, and acceptance scenarios under
+spec (bold ids such as `- **FR-001**: …` or `- **FR-010c**: …`, and acceptance scenarios under
 `User Story N` as `USN-ASk`) and stamps each one's text: FNV-1a 64 over
 the text with whitespace runs made one space. A rule records the
 requirements it states with those stamps (`requirements := [req "FR-001"

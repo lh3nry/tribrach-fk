@@ -1339,8 +1339,8 @@ def _digit(c):
 
 def spec_is_id(s):
     parts = s.split("-")
-    return (len(parts) >= 2 and all(p and all(_upper(c) or _digit(c) for c in p) for p in parts)
-            and _upper(s[0]) and all(_digit(c) for c in parts[-1]))
+    return (len(parts) >= 2 and all(p and all(_upper(c) or _digit(c) for c in p) for p in parts[:-1])
+            and _upper(s[0]) and re.fullmatch(r"[0-9]+[a-z]*", parts[-1]) is not None)
 
 
 def spec_requirement_line(t):
