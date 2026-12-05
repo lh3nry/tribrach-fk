@@ -128,8 +128,22 @@ formats the same way by passing `tests/conformance` (see its README);
   tests are as strong as the proof there.
 - **Annotations:** `//tribrach:link <LeanName>`, `//tribrach:pure`,
   `//tribrach:stamp <hex>`, `//tribrach:step <lock|read|write|unlock>` (a
-  host function that performs one step of a kernel's shell); one grammar for every language with `//` line
+  host function that performs one step of a kernel's shell),
+  `//tribrach:guard <LeanName>` and `//tribrach:exempt <LeanName>` (below);
+  one grammar for every language with `//` line
   comments, and no space after the `//`, like `//go:` directives.
+- **One rule, every path:** a rule is often applied by one shared host
+  predicate, and a bug is a path that reads the data without it (a second
+  endpoint, a search route, a stream). Marking the function that returns
+  the governed data `//tribrach:guard X` asks an instrument to check, at
+  build time, that every function calling it directly also reaches a
+  function linked to `X`, directly or through the host functions it calls
+  (or is linked to `X`, is a guarded wrapper whose own callers are then
+  checked, or is marked `//tribrach:exempt X`, which the instrument lists).
+  Only static calls count; order, data flow, interfaces and function
+  values are not followed, so this finds a forgotten path, not a misused
+  predicate.
+  `tests/conformance/guards.json` holds the cases.
 - **Export on build:** `#tribrach_export bundle` writes the files while Lean
   compiles the module holding it. Lake recompiles that module whenever
   anything it imports changes, so `lake build` keeps the exported files
