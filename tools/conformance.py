@@ -1313,6 +1313,143 @@ def k_type_errors(k):
     return errs
 
 
+# --- specs (Tribrach.Spec) -------------------------------------------------
+
+SPEC_WS = " \t\n\r"
+
+
+def spec_normalize(s):
+    return " ".join(p for p in re.split("[ \t\n\r]", s) if p)
+
+
+def spec_stamp(text):
+    h = 0xCBF29CE484222325
+    for b in spec_normalize(text).encode("utf-8"):
+        h = ((h ^ b) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+    return f"{h:016x}"
+
+
+def _upper(c):
+    return "A" <= c <= "Z"
+
+
+def _digit(c):
+    return "0" <= c <= "9"
+
+
+def spec_is_id(s):
+    parts = s.split("-")
+    return (len(parts) >= 2 and all(p and all(_upper(c) or _digit(c) for c in p) for p in parts)
+            and _upper(s[0]) and all(_digit(c) for c in parts[-1]))
+
+
+def spec_requirement_line(t):
+    if not (t.startswith("- ") or t.startswith("* ")):
+        return None
+    rest = t[2:].strip(SPEC_WS)
+    if not rest.startswith("**"):
+        return None
+    rest = rest[2:]
+    end = rest.find("**")
+    if end < 0:
+        return None
+    inner, after = rest[:end], rest[end + 2:]
+    if inner.endswith(":"):
+        ident, text = inner[:-1], after
+    else:
+        a = after.strip(SPEC_WS)
+        if not a.startswith(":"):
+            return None
+        ident, text = inner, a[1:]
+    text = text.strip(SPEC_WS)
+    if not spec_is_id(ident) or not text:
+        return None
+    return ident, text
+
+
+def spec_scenario_line(t):
+    m = re.match(r"([0-9]+)\. (.*)$", t, re.S)
+    if not m:
+        return None
+    text = m.group(2).strip(SPEC_WS)
+    return (int(m.group(1)), text) if "**Given**" in text else None
+
+
+def spec_story(t):
+    rest = t.lstrip("#")
+    if len(rest) == len(t):
+        return None
+    m = re.match(r"User Story ([0-9]+)", rest.strip(SPEC_WS))
+    return int(m.group(1)) if m else None
+
+
+def spec_read(md):
+    """Tribrach.Spec.read: requirements in order of appearance."""
+    story, fence, comment, found = None, False, False, []
+    for line in md.split("\n"):
+        t = line.strip(SPEC_WS)
+        if comment:
+            comment = "-->" not in t
+        elif t.startswith("```") or t.startswith("~~~"):
+            fence = not fence
+        elif fence:
+            pass
+        elif t.startswith("<!--"):
+            comment = "-->" not in t
+        elif t.startswith("#"):
+            story = spec_story(t)
+        else:
+            r = spec_requirement_line(t)
+            if r:
+                found.append({"id": r[0], "text": r[1]})
+            elif story is not None:
+                sc = spec_scenario_line(t)
+                if sc:
+                    found.append({"id": f"US{story}-AS{sc[0]}", "text": sc[1]})
+    for r in found:
+        r["stamp"] = spec_stamp(r["text"])
+        r["unclear"] = "[NEEDS CLARIFICATION" in r["text"]
+    return found
+
+
+def spec_duplicates(reqs):
+    ids = [r["id"] for r in reqs]
+    out = []
+    for i in ids:
+        if ids.count(i) > 1 and i not in out:
+            out.append(i)
+    return out
+
+
+def spec_check(reqs, rules, not_rules, path):
+    """Tribrach.Spec.check, as tribrach.spec-check.v1."""
+    lines = []
+    for r in reqs:
+        stating = [x for x in rules if any(ref["id"] == r["id"] for ref in x["requirements"])]
+        stale = []
+        for x in stating:
+            for ref in x["requirements"]:
+                if ref["id"] == r["id"] and ref["stamp"] != r["stamp"] and ref["stamp"] not in stale:
+                    stale.append(ref["stamp"])
+        line = {"id": r["id"], "text": r["text"], "stamp": r["stamp"], "rules": [x["rule"] for x in stating]}
+        nr = next((n for n in not_rules if n["id"] == r["id"]), None)
+        if nr:
+            line["status"], line["why"] = "not-a-rule", nr["why"]
+        elif r["unclear"]:
+            line["status"] = "unclear"
+        elif stale:
+            line["status"], line["was"] = "drifted", stale
+        else:
+            line["status"] = "current" if stating else "uncovered"
+        lines.append(line)
+    orphans = [{"rule": x["rule"], "id": ref["id"]} for x in rules for ref in x["requirements"]
+               if not any(r["id"] == ref["id"] for r in reqs)]
+    dups = spec_duplicates(reqs)
+    ok = all(l["status"] in ("current", "not-a-rule") for l in lines) and not orphans and not dups
+    return {"format": "tribrach.spec-check.v1", "spec": path, "ok": ok, "requirements": lines,
+            "orphans": orphans, "duplicates": dups}
+
+
 def report(label, got, want):
     ok = got == want
     print(f"{'ok  ' if ok else 'FAIL'} {label}")
@@ -1419,6 +1556,15 @@ def main():
         failed |= report(f"kernels: {k['id']} gives each case's output ({len(k['cases'])} cases)", k_disagreements(k), [])
     for c in kn["malformed"]:
         failed |= report(f"kernels: malformed {c['id']}", k_type_errors(c["kernel"]), c["errors"])
+    sc = json.loads((CASES / "spec.json").read_text())
+    for c in sc["stamps"]:
+        failed |= report(f"spec: stamp {c['text']!r}", spec_stamp(c["text"]), c["stamp"])
+    for c in sc["specs"]:
+        got = spec_read(c["markdown"])
+        failed |= report(f"spec: read {c['id']}", got, c["requirements"])
+        failed |= report(f"spec: duplicates in {c['id']}", spec_duplicates(got), c["duplicates"])
+    for c in sc["checks"]:
+        failed |= report(f"spec: check {c['id']}", spec_check(spec_read(sc["spec"]), c["rules"], c["notRules"], "spec.md"), c["expect"])
     sys.exit(1 if failed else 0)
 
 

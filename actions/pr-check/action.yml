@@ -21,6 +21,7 @@
 #           with:
 #             project: path/to/lean/project   # has a `report` executable
 #             sides: auto                     # optional: on a merge, which branch brought what
+#             cards: --spec ../specs/001-x/spec.md   # optional: the cards page in the comment
 #
 # Only shell steps and the `gh` CLI that runners ship with. On a pull request
 # from a fork the token can't comment, so only the summary and annotations
@@ -47,6 +48,18 @@ inputs:
       the parents of the newest merge commit on its head branch (first-parent
       history, not on the base), each named by its pull request
       when it is one. Builds the report once per parent.
+    default: ""
+  cards:
+    description: >-
+      Arguments for the project's `cards` executable, whose page is added to
+      the comment and the summary, such as
+      `--spec ../specs/001-feature/spec.md --review rules.reviews.json` for a
+      card per spec requirement. Paths are relative to `project`. Optional.
+    default: ""
+  key:
+    description: >-
+      Names this check's comment, so several checks in one pull request (a
+      project per feature, say) each keep their own comment. Optional.
     default: ""
   comment:
     description: Post or update a comment on the pull request ("true" or "false").
@@ -112,6 +125,21 @@ runs:
         python3 "$GITHUB_ACTION_PATH/../converse/converse.py" pack pr "$RUNNER_TEMP/diff.json" "$RUNNER_TEMP/head.json" > "$RUNNER_TEMP/data.md"
         python3 "$GITHUB_ACTION_PATH/annotate.py" "$RUNNER_TEMP/diff.json" "$FAIL_ON"
         echo "status=$status" >> "$GITHUB_OUTPUT"
+    - name: Rule cards
+      if: inputs.cards != ''
+      shell: bash
+      env:
+        PROJECT: ${{ inputs.project }}
+        CARDS: ${{ inputs.cards }}
+      run: |
+        export PATH="$HOME/.elan/bin:$PATH"
+        cd "$PROJECT"
+        read -ra args <<< "$CARDS"
+        lake build cards
+        lake exe cards "${args[@]}" > "$RUNNER_TEMP/cards.md" || true
+        { printf '\n<details><summary>Rule cards</summary>\n\n'; cat "$RUNNER_TEMP/cards.md"; printf '\n</details>\n'; } > "$RUNNER_TEMP/cards-block.md"
+        cat "$RUNNER_TEMP/cards-block.md" >> "$RUNNER_TEMP/comment.md"
+        cat "$RUNNER_TEMP/cards-block.md" >> "$GITHUB_STEP_SUMMARY"
     - name: Which side brought what
       if: inputs.sides == 'auto' && steps.diff.outputs.status != '0'
       shell: bash
@@ -148,9 +176,14 @@ runs:
         GH_TOKEN: ${{ inputs.token }}
         REPO: ${{ github.repository }}
         PR: ${{ github.event.pull_request.number }}
+        KEY: ${{ inputs.key }}
       run: |
         printf '\n%s\n' "$(cat "$RUNNER_TEMP/data.md")" >> "$RUNNER_TEMP/comment.md"
         marker='<!-- tribrach-evidence-check -->'
+        if [ -n "$KEY" ]; then
+          marker="<!-- tribrach-evidence-check:$KEY -->"
+          printf '%s\n%s\n' "$marker" "$(cat "$RUNNER_TEMP/comment.md")" > "$RUNNER_TEMP/comment.md"
+        fi
         id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n 1)
         if [ -n "$id" ]; then
           gh api -X PATCH "repos/$REPO/issues/comments/$id" -F "body=@$RUNNER_TEMP/comment.md" > /dev/null

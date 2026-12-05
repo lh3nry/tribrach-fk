@@ -638,7 +638,7 @@ def renderComment (base head : Report) (rules : List OwnerRule := []) : String :
         ["", "**Shortest failing case:**", ""] ++
         ((List.range h.trace.length).zip h.trace).map (fun (i, l) => s!"{i + 1}. {l}")
      | none => []) ++
-    ["", s!"**What to do:** {((e.head.bind (·.fix)).filter (fun _ => worst == .refuted)).getD worst.advice}"] ++
+    ["", s!"**What to do:** {((e.head.bind (·.fix)).filter (fun _ => worst == .refuted || worst == .weaker)).getD worst.advice}"] ++
     (if owners.isEmpty then [] else [s!"Approval needed from: {", ".intercalate owners}."]) ++ [""]
   let n := attention.length
   let lines := [commentMarker, "## Tribrach evidence check", ""] ++
@@ -772,6 +772,30 @@ def ofCards (S : Cards.Setup m) : List Claim :=
     match r.contract with
     | some k => c.about k
     | none => c
+
+/-- One claim per requirement in a spec (`Cards.Setup.specCheck`), so a
+pull request that edits a requirement without reading its rule again shows
+as weaker evidence on that requirement. A current requirement has the
+weakest level of the rules that state it; one changed since its rule, with
+no rule, or with an open question is `unknown`, with what to do; one
+declared not a rule is `assumed`, scoped by why. The subject is the
+requirement's id, so a claim follows its requirement across commits. -/
+def ofSpec (S : Cards.Setup m) (md : String) : List Claim :=
+  let byRule := ofCards S
+  (S.specCheck md).lines.map fun l =>
+    let ruleLevels := l.rules.filterMap fun n => (byRule.find? (·.subject == n)).map (·.level)
+    let level : Level := match l.status with
+      | .current => Level.all ruleLevels
+      | .notRule _ => .assumed
+      | _ => .unknown
+    let fix := l.status.fix l.req.id l.req.stamp
+    { subject := l.req.id, statement := s!"{l.req.id}: {l.req.text}", level
+      source := if l.rules.isEmpty then "spec check" else s!"spec check; rules: {", ".intercalate l.rules}"
+      scope := match l.status with
+        | .notRule why => some s!"not a rule: {why}"
+        | .current => none
+        | st => some st.name
+      fix := if fix.isEmpty then none else some fix }
 
 /-- "first", "second", … for the operations in a trace. -/
 def ordinal (k : Nat) : String :=

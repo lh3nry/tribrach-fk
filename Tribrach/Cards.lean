@@ -1,6 +1,7 @@
 import Lean
 import Tribrach.Model
 import Tribrach.Contract
+import Tribrach.Spec
 
 /-!
 # Rule cards
@@ -49,6 +50,10 @@ structure Rule (m : Model) where
   /-- The contract the rule states, if any. Its evidence claim then
   carries the contract's id, revision and stamp (`Evidence.ofCards`). -/
   contract : Option Contract := none
+  /-- The spec requirements the rule states, each with the stamp of the
+  text it was written from (`Spec.req "FR-001" "…"`). `--spec` reports a
+  requirement whose text has changed since (`Tribrach.Spec`). -/
+  requirements : List Spec.Ref := []
 
 /-- A seeded bug: a plausible wrong version of the model's step. -/
 structure Bug (m : Model) where
@@ -135,6 +140,9 @@ structure Setup (m : Model) where
   /-- The most operations a question's search takes before giving up. -/
   searchLimit : Nat := 12
   text : Text := {}
+  /-- Spec requirements that are deliberately not rules, with why (a speed
+  target, a visual). `--spec` counts them as settled. -/
+  notRules : List (String × String) := []
 
 namespace Setup
 
@@ -347,8 +355,12 @@ def sequencesUpTo (n : Nat) : Nat :=
 def row (ex : Example m) : String :=
   s!"| {S.showState ex.1} | {S.showOp ex.2.1} | {S.showState ex.2.2} |"
 
+def statesLine (r : Rule m) : List String :=
+  if r.requirements.isEmpty then [] else
+    [s!"States {", ".intercalate (r.requirements.map (·.id))} in the spec.", ""]
+
 def renderCard (n : Nat) (c : Card m) : List String :=
-  [s!"## {n}. {c.rule.name}", "", c.rule.plain, "",
+  [s!"## {n}. {c.rule.name}", "", c.rule.plain, ""] ++ statesLine c.rule ++ [
    s!"Checked on {c.checked} situations; the model follows the rule in every one.", "",
    (match c.rejects with
     | some ex => s!"It can say no: {S.showState ex.1} then {S.showOp ex.2.1} must not give {S.showState ex.2.2}."
@@ -418,12 +430,15 @@ def json : Json :=
     ("format", "tribrach.cards.v1"),
     ("states", S.reachable.length), ("situations", S.cases.length),
     ("outcomes", S.outcomes.length), ("depth", S.depth),
-    ("cards", Json.arr (S.cards.map (fun c => Json.mkObj [
-      ("rule", c.rule.name), ("plain", c.rule.plain), ("checked", c.checked),
+    ("cards", Json.arr (S.cards.map (fun c => Json.mkObj (([
+      ("rule", c.rule.name), ("plain", c.rule.plain), ("checked", c.checked)] : List (String × Json)) ++
+      (if c.rule.requirements.isEmpty then [] else
+        [("requirements", Json.arr (c.rule.requirements.map (fun x =>
+          Json.mkObj [("id", Json.str x.id), ("stamp", Json.str x.stamp)])).toArray)]) ++ ([
       ("allowed", Json.arr (c.allowed.map S.exampleJson).toArray),
       ("forbidden", Json.arr (c.forbidden.map (fun f =>
         Json.mkObj [("bug", f.2), ("example", S.exampleJson f.1)])).toArray),
-      ("rejects", match c.rejects with | some ex => S.exampleJson ex | none => Json.null)])).toArray),
+      ("rejects", match c.rejects with | some ex => S.exampleJson ex | none => Json.null)] : List (String × Json))))).toArray),
     ("blindSpots", Json.arr (S.blindSpots.map (fun b => (b.name : Json))).toArray),
     ("findings", Json.arr (S.findings.map (fun f => Json.mkObj [
       ("kind", f.kind.name), ("rule", f.rule), ("detail", f.detail),
@@ -599,6 +614,120 @@ def reviewMain (args : List String) : IO UInt32 := do
       return 1
   return 0
 
+/-! ## Specs
+
+`--spec SPEC.md` reads a spec's requirements (`Tribrach.Spec`) and shows,
+for each one, the rules that state it, its status and, for a rule, its card
+examples and review status. A requirement edited since its rule was written
+is **drifted**; one no rule states (and not declared a non-rule) is
+**uncovered**; one still holding an open question is **unclear**. -/
+
+def specRules : List (String × List Spec.Ref) := S.rules.map fun r => (r.name, r.requirements)
+
+/-- Open cases: situations the search reached that no rule applies to,
+with what the model does there. The spec doesn't say what should happen,
+so each is a question for its author. -/
+def unsaid : List (Example m) :=
+  (S.cases.filter (fun c => !S.rules.any (fun r => r.applies c.1 c.2))).map
+    (fun c => (c.1, c.2, m.step c.2 c.1))
+
+def specCheck (md : String) : Spec.Check := Spec.check (Spec.read md) S.specRules S.notRules
+
+def statusText : Spec.Status → String
+  | .current => "a rule states it, written from this text"
+  | .drifted _ => "**changed since its rule was written**"
+  | .uncovered => "**no rule states it**"
+  | .unclear => "**still has an open question**"
+  | .notRule why => s!"not a rule: {why}"
+
+def renderSpec (path : String) (c : Spec.Check) (reviews : Option (List RuleReview)) : String :=
+  let count (p : Spec.Status → Bool) := (c.lines.filter (fun l => p l.status)).length
+  let ruleLines (l : Spec.Line) : List String := l.rules.flatMap fun name =>
+    match S.cards.find? (·.rule.name == name) with
+    | none => []
+    | some card =>
+      let review := match reviews with
+        | none => ""
+        | some rs => match S.statusOf rs card with
+          | .approved b => s!" Approved by {b}."
+          | .stale b => s!" {b} approved an earlier version; needs a new look."
+          | .editRequested b _ => s!" {b} asked for new wording."
+          | .unreviewed => " Not reviewed yet."
+      let stale := card.rule.requirements.filter (fun x => x.id == l.req.id && x.stamp != l.req.stamp)
+      let written := match stale.head? with
+        | some x => s!" Written from stamp `{x.stamp}`."
+        | none => ""
+      [s!"Rule **{name}**: {card.rule.plain}{review}{written}", "",
+       "| Before | Action | After |", "| --- | --- | --- |"] ++ card.allowed.map S.row ++ [""]
+  let body := c.lines.flatMap fun l =>
+    [s!"## {l.req.id}", "", s!"> {l.req.text}", "", s!"Status: {statusText l.status}. Stamp `{l.req.stamp}`.", ""] ++
+    (let fix := l.status.fix l.req.id l.req.stamp; if fix.isEmpty then [] else [fix, ""]) ++
+    ruleLines l
+  let orphans := if c.orphans.isEmpty then [] else
+    ["## Rules for requirements the spec no longer has", ""] ++
+    c.orphans.map (fun o => s!"- **{o.rule}** states {o.id}. Remove the ref, or the rule, or put the requirement back.") ++ [""]
+  let dups := if c.duplicates.isEmpty then [] else
+    ["## Ids used twice", "", s!"{", ".intercalate c.duplicates}: give each requirement its own id.", ""]
+  let open_ := S.unsaid
+  let opens := ["## What the spec doesn't say", ""] ++
+    (if open_.isEmpty then [s!"Every situation the search reached ({S.cases.length}) falls under a rule.", ""] else
+      [s!"{open_.length} of the {S.cases.length} situations the search reached fall under no rule. For each, either a",
+       "requirement should say what happens, or the model's choice is fine and can stay unstated.", "",
+       "| Before | Action | The model does |", "| --- | --- | --- |"] ++
+      (open_.take 10).map S.row ++
+      (if open_.length > 10 then ["", s!"and {open_.length - 10} more (`--json` lists them all)."] else []) ++ [""])
+  "\n".intercalate ([
+    "# Spec check", "",
+    s!"Each requirement in `{path}` with the rules that state it. A rule records the stamp of the",
+    "text it was written from, so editing a requirement shows here until its rule is read again.", "",
+    s!"{c.lines.length} requirements: {count (· == .current)} current, {count (· matches .drifted _)} changed since their rule, " ++
+      s!"{count (· == .uncovered)} with no rule, {count (· == .unclear)} with an open question, {count (· matches .notRule _)} declared not a rule.", ""] ++
+    body ++ orphans ++ dups ++ opens)
+
+/-- `--spec SPEC.md [--review REVIEWS.json] [--write PATH | --check PATH | --json] [--require-current]`.
+`--require-current` exits 1 unless every requirement is current or declared
+not a rule, no rule states a requirement the spec lacks and no id is used
+twice. -/
+def specMain (args : List String) : IO UInt32 := do
+  let requireCurrent := args.contains "--require-current"
+  let args := args.filter (· != "--require-current")
+  let usage := "usage: cards --spec SPEC.md [--review REVIEWS.json] [--write PATH | --check PATH | --json] [--require-current]"
+  let some path := args.head? | IO.eprintln usage; return 2
+  let (reviewPath, rest) := match args.tail with
+    | "--review" :: r :: rest => (some r, rest)
+    | rest => (none, rest)
+  let md ← try IO.FS.readFile path catch e =>
+    IO.eprintln s!"TR0720 can't read the spec {path}: {e}; Lean: Tribrach.Spec.read; fix: pass the feature's spec.md"; return 2
+  let reviews ← match reviewPath with
+    | none => pure none
+    | some rp =>
+      if ← System.FilePath.pathExists rp then
+        match Json.parse (← IO.FS.readFile rp) >>= readReviews with
+        | .ok rs => pure (some rs)
+        | .error e => IO.eprintln s!"TR0701 {rp} isn't a tribrach.rule-reviews.v1 file: {e}; Lean: Tribrach.Cards.readReviews; fix: see schema/rule-reviews.schema.json"; return 2
+      else pure (some [])
+  let c := S.specCheck md
+  let text := S.renderSpec path c reviews
+  let code ← match rest with
+    | ["--write", out] => IO.FS.writeFile out text; IO.println s!"wrote {out}"; pure 0
+    | ["--check", out] =>
+      if (← IO.FS.readFile out) == text then IO.println s!"{out} is up to date"; pure 0
+      else IO.println s!"{out} is out of date; run `lake exe cards --spec {path} --write {out}`"; pure 1
+    | ["--json"] =>
+      IO.println ((c.json path).setObjVal! "open" (Json.arr (S.unsaid.map S.exampleJson).toArray)).pretty; pure 0
+    | [] => IO.print text; pure 0
+    | _ => IO.eprintln usage; pure 2
+  if code != 0 then return code
+  if requireCurrent && !c.ok then
+    for l in c.lines.filter (!·.status.ok) do
+      IO.eprintln s!"TR0721 {l.req.id} is {l.status.name}; Lean: {", ".intercalate (if l.rules.isEmpty then ["no rule"] else l.rules)}; fix: {l.status.fix l.req.id l.req.stamp}"
+    for o in c.orphans do
+      IO.eprintln s!"TR0722 rule \"{o.rule}\" states {o.id}, which {path} doesn't have; fix: remove the ref or put the requirement back"
+    for d in c.duplicates do
+      IO.eprintln s!"TR0723 {d} is used twice in {path}; fix: give each requirement its own id"
+    return 1
+  return 0
+
 end Setup
 
 namespace Setup
@@ -611,7 +740,8 @@ variable (S : Setup m)
 - `--write PATH` writes it;
 - `--check PATH` fails if the file is out of date;
 - `--json` prints the JSON instead;
-- `--review REVIEWS.json …` is the review page (`reviewMain`).
+- `--review REVIEWS.json …` is the review page (`reviewMain`);
+- `--spec SPEC.md …` is the spec check (`specMain`).
 
 Every mode fails if the model breaks a rule, a rule is vacuous, or a
 fixture's findings changed. -/
@@ -624,6 +754,7 @@ def main (args : List String) : IO UInt32 := do
   let text := S.render
   match args with
   | "--review" :: rest => S.reviewMain rest
+  | "--spec" :: rest => S.specMain rest
   | ["--write", path] =>
     IO.FS.writeFile path text
     IO.println s!"wrote {path}"

@@ -41,6 +41,7 @@ Everything below is in this repo, built by `lake build` and checked in CI.
 | Area | Modules | What it does |
 | --- | --- | --- |
 | Models and proofs | `Model`, `Relation`, `Interleave`, `Cards`, `Conflicts` | A model is a state, its rules and its operations; each operation is proved to keep the rules, and any sequence follows. Relational contracts allow refusals, failures and several outcomes; interleaving search finds races between steps; rule cards show each rule at work against seeded bugs; the conflict check finds rules no outcome can satisfy together. |
+| Specs | `Spec` | Requirements read from a Markdown spec (`FR-001`, acceptance scenarios), each stamped by its text; a rule records the requirements it states, so `cards --spec` and the evidence report show a requirement edited since its rule was written. The stamp is pinned by conformance cases, so a hook in any language checks drift after every edit. |
 | Links to code | `Link`, `Export`, `Package`, `Oracle` | Lean definitions linked to host symbols, with stamps for drift. A project's exporter writes the manifest, replay vectors and dependency graph that instruments read, so instruments never read Lean. The oracle generates fresh random or exhaustive vectors on demand. |
 | Contracts and change | `Contract`, `Impact`, `Version` | Stable contract ids and revisions; when one changes, every contract that relied on it gets a proved or derived verdict with a checked why tree. `Version` gives one change in both directions, with proofs that old and new readers and writers agree. |
 | Wire and schemas | `Schema`, `Pattern`, `Wire` | JSON types described once in Lean: the JSON Schema, the codecs, and pattern trees for strings all come from one description. |
@@ -134,7 +135,9 @@ an owners file. It fails on weaker or refuted evidence by default. With
 `sides: auto`, a pull request that merges branches (two changes that each
 pass alone) also gets a table of each failing claim on the base, on each
 merged branch alone and together, naming which pull request brought the
-rule and which changed what it runs against.
+rule and which changed what it runs against. With `cards:` (for example
+`--spec ../specs/001-feature/spec.md --review rules.reviews.json`) the
+comment also carries the cards page: a card per spec requirement.
 
 ```yaml
 on: pull_request
