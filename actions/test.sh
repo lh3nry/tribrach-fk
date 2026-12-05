@@ -113,6 +113,12 @@ parents=$(cd "$tmp/repo" && sh "$root/actions/pr-check/merge-parents.sh" "$base"
 expect "$parents" "$rule $ops" "the sides are the pull request's own merge parents"
 parents=$(cd "$tmp/repo" && sh "$root/actions/pr-check/merge-parents.sh" "$base" "$rule")
 expect "$parents" "" "a pull request with no merge commit has no sides"
+# The base merged into the branch to catch up, then more commits: the base
+# is not a side, so there is no table (a fast-forward pull request).
+(cd "$tmp/repo" && g checkout -q -b catchup "$rule" && g merge -q --no-ff main -m "Merge main" && g commit -q --allow-empty -m "after the merge")
+cbase=$(cd "$tmp/repo" && git rev-parse main) chead=$(cd "$tmp/repo" && git rev-parse catchup)
+parents=$(cd "$tmp/repo" && sh "$root/actions/pr-check/merge-parents.sh" "$cbase" "$chead")
+expect "$parents" "" "merging the base into the branch brings no sides"
 # Regression watch: a claim weaker than the baseline opens one issue with its
 # trace and fix; the same claim on the next run updates that issue; back at
 # the baseline it is closed; a closed bug report that no longer gets its
