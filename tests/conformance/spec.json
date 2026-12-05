@@ -11,7 +11,7 @@
   "specs": [
     {
       "id": "requirements",
-      "markdown": "# Feature\n\n## Requirements\n\n- **FR-001**: System MUST pin each download to a tag.\n* **FR-002:** System MUST verify the checksum before trusting an archive.\n- **SC-001**: Installs finish in under 10 s.\n- **NFR-API-3**: Responses carry a version.\n",
+      "markdown": "# Feature\n\n## Requirements\n\n- **FR-001**: System MUST pin each download to a tag.\n* **FR-002:** System MUST verify the checksum before trusting an archive.\n- **SC-001**: Installs finish in under 10 s.\n- **NFR-API-3**: Responses carry a version.\n- **FR-002a**: System MUST verify the size too.\n",
       "requirements": [
         {
           "id": "FR-001",
@@ -36,13 +36,19 @@
           "text": "Responses carry a version.",
           "stamp": "9450cc16f44db307",
           "unclear": false
+        },
+        {
+          "id": "FR-002a",
+          "text": "System MUST verify the size too.",
+          "stamp": "c93ff16fd3486f12",
+          "unclear": false
         }
       ],
       "duplicates": []
     },
     {
       "id": "not-requirements",
-      "markdown": "- **fr-001**: lower case\n- **FR**: no number\n- **FR-1a**: letters at the end\n- **FR-004**:\n- FR-005: not bold\n- **Note**: a bold word\n1. **FR-006**: numbered, not a list item\n",
+      "markdown": "- **fr-001**: lower case\n- **FR**: no number\n- **FR-1A**: a capital at the end\n- **FR-1a2**: digits after the letters\n- **FR-004**:\n- FR-005: not bold\n- **Note**: a bold word\n1. **FR-006**: numbered, not a list item\n",
       "requirements": [],
       "duplicates": []
     },

@@ -82,14 +82,22 @@ def Requirement.stamp (r : Requirement) : String := Spec.stamp r.text
 def trimChars (cs : List Char) : List Char :=
   ((cs.dropWhile isSpace).reverse.dropWhile isSpace).reverse
 
-/-- `FR-001`, `SC-2`, `NFR-API-3`: parts of capitals and digits joined by
-`-`, starting with a letter, at least two parts, the last all digits. -/
+/-- The last part of an id: digits, then optional lower-case letters
+(`001`, `010c`, `3ab`). -/
+def isNumberPart (p : String) : Bool :=
+  let cs := p.toList
+  let ds := cs.takeWhile Char.isDigit
+  !ds.isEmpty && (cs.drop ds.length).all Char.isLower
+
+/-- `FR-001`, `SC-2`, `NFR-API-3`, `FR-010c`: parts of capitals and digits
+joined by `-`, starting with a letter, at least two parts, the last digits
+with an optional lower-case suffix. -/
 def isId (s : String) : Bool :=
   let parts := s.splitOn "-"
   parts.length ≥ 2 &&
-  parts.all (fun p => !p.isEmpty && p.toList.all (fun c => c.isUpper || c.isDigit)) &&
+  parts.dropLast.all (fun p => !p.isEmpty && p.toList.all (fun c => c.isUpper || c.isDigit)) &&
   (s.toList.head?.map Char.isUpper).getD false &&
-  ((parts.getLast?.map (fun p => p.toList.all Char.isDigit)).getD false)
+  ((parts.getLast?.map isNumberPart).getD false)
 
 /-- The id and text of a requirement line (already trimmed), if it is one:
 `- **ID**: text`, `- **ID:** text` or `* …`. -/
@@ -272,7 +280,8 @@ def Check.json (c : Check) (spec : String) : Json :=
 #guard stamp "System MUST  reject\n  a tag-less URL." == stamp "System MUST reject a tag-less URL."
 #guard stamp "a" != stamp "b"
 #guard stamp "" == "cbf29ce484222325"
-#guard isId "FR-001" && isId "NFR-API-3" && !isId "FR" && !isId "fr-1" && !isId "FR-1a" && !isId "1-FR"
+#guard isId "FR-001" && isId "NFR-API-3" && isId "FR-010c" && isId "FR-1ab" && !isId "FR" && !isId "fr-1"
+  && !isId "FR-1A" && !isId "FR-a" && !isId "FR-1a2" && !isId "FR-1a-2" && !isId "1-FR" && !isId "FR--1"
 #guard (read "- **FR-001**: System MUST pin tags.\n- **SC-1:** Fast.").map (·.id) == ["FR-001", "SC-1"]
 #guard (read "### User Story 2 - Install (Priority: P1)\n\n1. **Given** a, **When** b, **Then** c\n2. Not a scenario").map (·.id) == ["US2-AS1"]
 #guard (read "<!--\n- **FR-009**: hidden\n-->\n```\n- **FR-008**: code\n```\n- **FR-001**: shown").map (·.id) == ["FR-001"]

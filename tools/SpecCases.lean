@@ -18,8 +18,8 @@ def stampCases : List String := [
   "System MUST reject a tag-less URL", "Prix: 12 €, délai ≤ 2 s", "a\r\nb"]
 
 def specCases : List (String × String) := [
-  ("requirements", "# Feature\n\n## Requirements\n\n- **FR-001**: System MUST pin each download to a tag.\n* **FR-002:** System MUST verify the checksum before trusting an archive.\n- **SC-001**: Installs finish in under 10 s.\n- **NFR-API-3**: Responses carry a version.\n"),
-  ("not-requirements", "- **fr-001**: lower case\n- **FR**: no number\n- **FR-1a**: letters at the end\n- **FR-004**:\n- FR-005: not bold\n- **Note**: a bold word\n1. **FR-006**: numbered, not a list item\n"),
+  ("requirements", "# Feature\n\n## Requirements\n\n- **FR-001**: System MUST pin each download to a tag.\n* **FR-002:** System MUST verify the checksum before trusting an archive.\n- **SC-001**: Installs finish in under 10 s.\n- **NFR-API-3**: Responses carry a version.\n- **FR-002a**: System MUST verify the size too.\n"),
+  ("not-requirements", "- **fr-001**: lower case\n- **FR**: no number\n- **FR-1A**: a capital at the end\n- **FR-1a2**: digits after the letters\n- **FR-004**:\n- FR-005: not bold\n- **Note**: a bold word\n1. **FR-006**: numbered, not a list item\n"),
   ("scenarios", "### User Story 1 - Install (Priority: P1)\n\n**Acceptance Scenarios**:\n\n1. **Given** a pinned URL, **When** installing, **Then** it downloads.\n2. **Given** a floating URL, **When** installing, **Then** it refuses.\n3. Not a scenario: no Given.\n\n### Edge Cases\n\n1. **Given** this is outside a story, **When** read, **Then** it is skipped.\n\n### User Story 12 - Update\n\n4. **Given** numbering starts at 4, **When** read, **Then** the id keeps 4.\n"),
   ("skipped", "<!--\n- **FR-009**: in a comment\n-->\n<!-- one line --> \n```markdown\n- **FR-008**: in a fence\n```\n- **FR-001**: outside both\n"),
   ("duplicates", "- **FR-001**: first\n- **FR-002**: second\n- **FR-001**: again\n"),
