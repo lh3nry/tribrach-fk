@@ -1,0 +1,18 @@
+{
+  "spec": "spec.md",
+  "format": "tribrach.spec-check.v1",
+  "ok": false,
+  "requirements": [
+    {
+      "id": "FR-001",
+      "text": "Pin each download to a tag.",
+      "stamp": "0d5e93b7fb2351db",
+      "status": "stale",
+      "rules": [
+        "Pinned"
+      ]
+    }
+  ],
+  "orphans": [],
+  "duplicates": []
+}

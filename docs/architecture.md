@@ -653,6 +653,23 @@ its sentence and examples, so an approval covers exactly what the reviewer
 saw. `--require-approved` exits 1 unless every card is approved at its
 current stamp. Example: `examples/rule-cards` (REVIEW.md).
 
+**Rules from a spec.** `Tribrach.Spec` reads requirements from a Markdown
+spec (bold ids such as `- **FR-001**: …`, and acceptance scenarios under
+`User Story N` as `USN-ASk`) and stamps each one's text: FNV-1a 64 over
+the text with whitespace runs made one space. A rule records the
+requirements it states with those stamps (`requirements := [req "FR-001"
+"…"]`), and a setup may declare requirements that aren't rules, with why.
+`cards --spec SPEC.md` shows each requirement with its rules, their
+examples and review status, and its status: current, drifted (edited since
+its rule was written), uncovered, unclear (an open question in the text)
+or not a rule; `--require-current` exits 1 unless all are current or not
+rules (`TR0721`-`TR0723`), and `--json` writes `tribrach.spec-check.v1`.
+`Evidence.ofSpec` gives a claim per requirement, so a pull request that
+edits one without its rule shows as weaker evidence. The reader and stamp
+are simple on purpose: `tests/conformance/spec.json` pins them down, so a
+hook in any language can check drift after every edit without a build.
+Example: `examples/rule-cards` (SPEC.md, SPEC-CHECK.md).
+
 **Interleavings.** `Tribrach.Interleave` splits each operation into steps
 over the shared state and the operation's local state (`Steps`). From every
 reachable state it starts two to `width` operations together and tries

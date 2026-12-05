@@ -32,7 +32,34 @@ lake exe cards --review rules.reviews.json --json               # statuses and s
 lake exe cards --review rules.reviews.json --require-approved   # exit 1 unless every rule is approved
 ```
 
+## From a spec
+
+[SPEC.md](SPEC.md) is the feature spec the rules were written from:
+acceptance scenarios and numbered requirements. Each rule names the
+requirements it states with the stamp of their text
+(`req "FR-002" "06232a50d644f548"`, from `Tribrach.Spec`), and `SC-001`, a
+speed target, is declared not a rule. [SPEC-CHECK.md](SPEC-CHECK.md) shows
+each requirement with its rules, their examples and review status.
+
+```sh
+lake exe cards --spec SPEC.md --review rules.reviews.json   # the page
+lake exe cards --spec SPEC.md --require-current             # exit 1 on drift
+lake exe cards --spec SPEC.edited.md --require-current      # fails: FR-002 changed
+```
+
+[SPEC.edited.md](SPEC.edited.md) is the negative example: someone changed
+FR-002 to "add the customer to a waiting list" and didn't touch the rule,
+so FR-002 is reported as changed since its rule was written (`TR0721`)
+with the new stamp to record once the rule is read again.
+
+`lake exe report` (`Report.lean`) gives a claim per rule and, with
+`Evidence.ofSpec`, a claim per requirement. Editing FR-002 without its rule
+drops its claim from checked to unknown, so `actions/pr-check` fails the
+pull request and says which stamp to record once the rule is read again;
+its `cards` input adds this page to the comment.
+
 `check.sh` fails if [RULES.md](RULES.md) or [REVIEW.md](REVIEW.md) is out
-of date, or if `--require-approved` passes while two rules aren't approved. For a larger
+of date, if `--require-approved` passes while two rules aren't approved, or
+if the spec check passes on `SPEC.edited.md` or fails on `SPEC.md`. For a larger
 example with fixtures for every finding, see
 [feedback-triage](../feedback-triage).

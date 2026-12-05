@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tribrach-dev/tribrach/schema/spec-check.schema.json",
+  "title": "Tribrach spec check, version 1",
+  "description": "Each requirement read from a spec (Tribrach.Spec.read) with the rules that state it and its status against the stamps those rules recorded (Tribrach.Spec.check). Written by `cards --spec SPEC.md --json`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "spec", "ok", "requirements", "orphans", "duplicates"],
+  "properties": {
+    "format": { "const": "tribrach.spec-check.v1" },
+    "spec": { "type": "string", "description": "The spec's path, as given." },
+    "ok": { "type": "boolean", "description": "Every requirement is current or declared not a rule, no rule states a missing requirement and no id is used twice." },
+    "requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "text", "stamp", "status", "rules"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Z][A-Z0-9]*(-[A-Z0-9]+)+$" },
+          "text": { "type": "string", "minLength": 1 },
+          "stamp": { "type": "string", "pattern": "^[0-9a-f]{16}$", "description": "FNV-1a 64 of the text with whitespace runs made one space, ends trimmed." },
+          "status": { "enum": ["current", "drifted", "uncovered", "unclear", "not-a-rule"] },
+          "rules": { "type": "array", "items": { "type": "string" }, "description": "Rules that state the requirement, by name." },
+          "was": { "type": "array", "items": { "type": "string", "pattern": "^[0-9a-f]{16}$" }, "description": "For drifted: the stamps the rules recorded." },
+          "why": { "type": "string", "description": "For not-a-rule: why it isn't one." }
+        }
+      }
+    },
+    "orphans": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["rule", "id"],
+        "properties": { "rule": { "type": "string" }, "id": { "type": "string" } }
+      }
+    },
+    "duplicates": { "type": "array", "items": { "type": "string" } },
+    "open": {
+      "type": "array",
+      "description": "From `cards --spec --json`: situations the search reached that no rule applies to, with what the model does. Questions for the spec's author.",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["before", "op", "after"],
+        "properties": { "before": { "type": "string" }, "op": { "type": "string" }, "after": { "type": "string" } }
+      }
+    }
+  }
+}

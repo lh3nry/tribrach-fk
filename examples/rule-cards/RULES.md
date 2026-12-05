@@ -10,6 +10,8 @@ that can be reached in up to 3 actions, and every action on each one.
 
 Booking takes one more seat while one is free.
 
+States FR-001, US1-AS1 in the spec.
+
 Checked on 2 situations; the model follows the rule in every one.
 
 It can say no: 0 of 2 taken then `book` must not give 0 of 2 taken.
@@ -32,6 +34,8 @@ It catches 1 of the 3 known bugs.
 
 Booking when both seats are taken changes nothing.
 
+States FR-002, US1-AS2 in the spec.
+
 Checked on 1 situations; the model follows the rule in every one.
 
 It can say no: 2 of 2 taken then `book` must not give 0 of 2 taken.
@@ -52,6 +56,8 @@ It catches 1 of the 3 known bugs.
 ## 3. Cancelling
 
 Cancelling frees one seat, if any is taken.
+
+States FR-003, US2-AS1 in the spec.
 
 Checked on 3 situations; the model follows the rule in every one.
 
