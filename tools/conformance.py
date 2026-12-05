@@ -42,15 +42,15 @@ def parse_annotation(line):
         return None
     words = split_args(body[len(PREFIX):].rstrip())
     name, args = (words[0], words[1:]) if words and not body[len(PREFIX):].startswith((" ", "\t")) else ("", words)
-    arity = {"link": 1, "stamp": 1, "pure": 0, "step": 1}
+    arity = {"link": 1, "stamp": 1, "pure": 0, "step": 1, "guard": 1, "exempt": 1}
     if name not in arity:
         return {"error": "unknown-directive"}
     if len(args) < arity[name]:
         return {"error": "missing-argument"}
     if len(args) > arity[name]:
         return {"error": "extra-argument"}
-    if name == "link":
-        return {"directive": "link", "lean": args[0]}
+    if name in ("link", "guard", "exempt"):
+        return {"directive": name, "lean": args[0]}
     if name == "stamp":
         if not STAMP.match(args[0]):
             return {"error": "bad-stamp"}
@@ -60,6 +60,29 @@ def parse_annotation(line):
             return {"error": "bad-step"}
         return {"directive": "step", "step": args[0]}
     return {"directive": "pure"}
+
+
+def guards(functions):
+    """One rule, every path (guards.json): callers of a guarded source must call the linked predicate."""
+    by = {f["name"]: f for f in functions}
+    linked = {x for f in functions for x in f.get("links", [])}
+    out = []
+    for x in sorted({x for f in functions for x in f.get("guards", [])} - linked):
+        out.append({"code": "no-predicate", "lean": x})
+    for c in functions:
+        calls = c.get("calls", [])
+        calls_pred = {x for n in calls for x in by.get(n, {}).get("links", [])}
+        ok = set(c.get("links", [])) | set(c.get("guards", [])) | set(c.get("exempt", [])) | calls_pred
+        for n in calls:
+            for x in by.get(n, {}).get("guards", []):
+                if x not in ok:
+                    out.append({"code": "unguarded", "caller": c["name"], "source": n, "lean": x})
+        guarded_called = {x for n in calls for x in by.get(n, {}).get("guards", [])}
+        for x in c.get("exempt", []):
+            if x not in guarded_called:
+                out.append({"code": "exempt-unused", "caller": c["name"], "lean": x})
+    key = lambda f: (f["code"], f.get("caller", ""), f.get("source", ""), f["lean"])
+    return sorted({tuple(sorted(f.items())): f for f in out}.values(), key=key)
 
 
 def drift(owner, manifest, host):
@@ -1463,6 +1486,9 @@ def main():
     ann = json.loads((CASES / "annotations.json").read_text())
     for c in ann["cases"]:
         failed |= report(f"annotations: {c['line']!r}", parse_annotation(c["line"]), c["expect"])
+    gd = json.loads((CASES / "guards.json").read_text())
+    for c in gd["cases"]:
+        failed |= report(f"guards: {c['id']}", guards(c["functions"]), c["expect"])
     dr = json.loads((CASES / "drift.json").read_text())
     for c in dr["cases"]:
         failed |= report(f"drift: {c['id']}", drift(dr["owner"], c["manifest"], c["host"]), c["expect"])
