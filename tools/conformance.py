@@ -62,6 +62,19 @@ def parse_annotation(line):
     return {"directive": "pure"}
 
 
+def reaches(by, calls):
+    """The Lean names linked by functions reachable through static calls."""
+    seen, todo, out = set(), list(calls), set()
+    while todo:
+        n = todo.pop()
+        if n in seen or n not in by:
+            continue
+        seen.add(n)
+        out |= set(by[n].get("links", []))
+        todo += by[n].get("calls", [])
+    return out
+
+
 def guards(functions):
     """One rule, every path (guards.json): callers of a guarded source must call the linked predicate."""
     by = {f["name"]: f for f in functions}
@@ -71,7 +84,7 @@ def guards(functions):
         out.append({"code": "no-predicate", "lean": x})
     for c in functions:
         calls = c.get("calls", [])
-        calls_pred = {x for n in calls for x in by.get(n, {}).get("links", [])}
+        calls_pred = reaches(by, calls)
         ok = set(c.get("links", [])) | set(c.get("guards", [])) | set(c.get("exempt", [])) | calls_pred
         for n in calls:
             for x in by.get(n, {}).get("guards", []):

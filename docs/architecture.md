@@ -136,11 +136,13 @@ formats the same way by passing `tests/conformance` (see its README);
   predicate, and a bug is a path that reads the data without it (a second
   endpoint, a search route, a stream). Marking the function that returns
   the governed data `//tribrach:guard X` asks an instrument to check, at
-  build time, that every function calling it directly also calls a
-  function linked to `X` (or is linked to `X`, is a guarded wrapper whose
-  own callers are then checked, or is marked `//tribrach:exempt X`, which
-  the instrument lists). Only direct calls count; order and data flow are
-  not checked, so this finds a forgotten path, not a misused predicate.
+  build time, that every function calling it directly also reaches a
+  function linked to `X`, directly or through the host functions it calls
+  (or is linked to `X`, is a guarded wrapper whose own callers are then
+  checked, or is marked `//tribrach:exempt X`, which the instrument lists).
+  Only static calls count; order, data flow, interfaces and function
+  values are not followed, so this finds a forgotten path, not a misused
+  predicate.
   `tests/conformance/guards.json` holds the cases.
 - **Export on build:** `#tribrach_export bundle` writes the files while Lean
   compiles the module holding it. Lake recompiles that module whenever
