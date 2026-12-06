@@ -18,7 +18,7 @@
 #    the artifact name for its key; a bad head commit or key is refused;
 #  - `/tribrach` commands answer from the bot's own data block; a forged
 #    block, a bot's comment, an unknown command and plain text get no answer
-#    from the data.
+#    from the data; --bot takes a comma-separated list of trusted posters.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d)
@@ -200,6 +200,9 @@ if grep -q "deploy\|rm -rf" "$tmp/cv-reply.md"; then echo "FAIL the comment's ow
 echo "ok   and the comment's own text is never echoed"
 ask "/tribrach why" "mallory"
 has "No Tribrach check has run" "$tmp/cv-reply.md" "a data block in someone else's comment is ignored"
+ask "/tribrach why" "tribrach-verification[bot]"
+python3 "$cv" answer "$tmp/cv-event.json" "$tmp/cv-comments.json" --bot "github-actions[bot],tribrach-verification[bot]" > "$tmp/cv-reply.md"
+has "is refuted here" "$tmp/cv-reply.md" "--bot takes a list, so the App's comment is answered from too"
 ask "/tribrach why" "github-actions[bot]" Bot
 expect "$(cat "$tmp/cv-reply.md")" "" "a bot's comment gets no answer"
 ask "why did this fail?" "github-actions[bot]"

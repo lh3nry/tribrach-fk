@@ -229,8 +229,9 @@ def answer(event, comments, bot):
             lines += ["I don't know that command.", ""]
         return "\n".join(lines + HELP) + "\n"
     data = None
+    bots = {b.strip() for b in bot.split(",") if b.strip()}
     for c in comments:
-        if (c.get("user") or {}).get("login") == bot:
+        if (c.get("user") or {}).get("login") in bots:
             data = unblock(c.get("body")) or data
     if data is None:
         where = "pull request" if event.get("issue", {}).get("pull_request") else "issue"

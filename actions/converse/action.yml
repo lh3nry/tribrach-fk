@@ -33,7 +33,7 @@ branding:
 
 inputs:
   bot:
-    description: The login whose comments carry the check's data block (the account the PR check and triage post as).
+    description: The logins whose comments carry the check's data block (the accounts the PR check and triage post as), comma-separated.
     default: github-actions[bot]
   token:
     description: Token for reading comments and replying.

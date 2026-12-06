@@ -20,3 +20,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./actions/converse
+        with:
+          # The PR check's comment is posted by the GitHub App; triage's by Actions.
+          bot: github-actions[bot],tribrach-verification[bot]
