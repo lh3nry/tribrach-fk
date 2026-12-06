@@ -64,6 +64,13 @@ inputs:
   comment:
     description: Post or update a comment on the pull request ("true" or "false").
     default: "true"
+  upload:
+    description: >-
+      "true" to also upload the comment as the artifact tribrach-pr-comment
+      (tribrach.pr-comment.v1, schema/pr-comment.schema.json), so a
+      workflow_run job or a GitHub App can post it, including on pull
+      requests from forks. Usually with comment "false".
+    default: "false"
   token:
     description: Token for the comment.
     default: ${{ github.token }}
@@ -169,6 +176,27 @@ runs:
         python3 "$GITHUB_ACTION_PATH/sides.py" "$RUNNER_TEMP/diff.json" "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/head.json" "$FAIL_ON" "${args[@]}" > "$RUNNER_TEMP/sides.md"
         cat "$RUNNER_TEMP/sides.md" >> "$RUNNER_TEMP/comment.md"
         cat "$RUNNER_TEMP/sides.md" >> "$GITHUB_STEP_SUMMARY"
+    - name: Bundle the comment
+      id: bundle
+      if: inputs.upload == 'true'
+      shell: bash
+      env:
+        PR: ${{ github.event.pull_request.number }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        KEY: ${{ inputs.key }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        STATUS: ${{ steps.diff.outputs.status }}
+      run: |
+        { cat "$RUNNER_TEMP/comment.md"; printf '\n%s\n' "$(cat "$RUNNER_TEMP/data.md")"; } > "$RUNNER_TEMP/bundle-comment.md"
+        name=$(python3 "$GITHUB_ACTION_PATH/bundle.py" "$RUNNER_TEMP/pr-comment" "$RUNNER_TEMP/bundle-comment.md" "$PR" "$HEAD_SHA" "$KEY" "$STATUS" "$FAIL_ON")
+        echo "name=$name" >> "$GITHUB_OUTPUT"
+    - name: Upload the comment
+      if: inputs.upload == 'true'
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ steps.bundle.outputs.name }}
+        path: ${{ runner.temp }}/pr-comment
+        retention-days: 7
     - name: Comment on the pull request
       if: inputs.comment == 'true' && github.event.pull_request.head.repo.full_name == github.repository
       shell: bash

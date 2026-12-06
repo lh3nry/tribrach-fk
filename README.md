@@ -138,6 +138,10 @@ merged branch alone and together, naming which pull request brought the
 rule and which changed what it runs against. With `cards:` (for example
 `--spec ../specs/001-feature/spec.md --review rules.reviews.json`) the
 comment also carries the cards page: a card per spec requirement.
+With `upload: true` the comment is also uploaded as a workflow artifact
+(`tribrach-pr-comment`, format `tribrach.pr-comment.v1`), so a
+`workflow_run` job or a GitHub App can post it where the job's own token
+can't, such as on a pull request from a fork.
 
 ```yaml
 on: pull_request

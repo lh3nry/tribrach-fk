@@ -14,6 +14,8 @@
 #    the pull request's own merge parents, not GitHub's synthetic merge;
 #  - regression-watch opens, updates and closes issues, and spots a fixed
 #    bug that is back;
+#  - pr-check's comment bundle (tribrach.pr-comment.v1) is written with
+#    the artifact name for its key; a bad head commit or key is refused;
 #  - `/tribrach` commands answer from the bot's own data block; a forged
 #    block, a bot's comment, an unknown command and plain text get no answer
 #    from the data.
@@ -210,5 +212,18 @@ expect "$(grep -c "Rule it breaks" "$tmp/cv-reply.md")" 1 "and the broken rule o
 has "(Check then insert: refuted" "$tmp/cv-reply.md" "named by that variant"
 ask "/tribrach fix" "github-actions[bot]"
 has "unique index" "$tmp/cv-reply.md" "and /tribrach fix its fix"
+
+# pr-check's comment bundle.
+bundle="$root/actions/pr-check/bundle.py"
+sha=0123456789abcdef0123456789abcdef01234567
+printf '## Evidence\n' > "$tmp/c.md"
+expect "$(python3 "$bundle" "$tmp/pb" "$tmp/c.md" 7 $sha feat/1 1 weaker,refuted)" tribrach-pr-comment-feat-1 "the bundle's artifact is named for its key"
+expect "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["format"], d["pull_request"], d["key"], d["status"])' "$tmp/pb/pr-comment.json")" "tribrach.pr-comment.v1 7 feat/1 1" "its pr-comment.json"
+expect "$(cat "$tmp/pb/comment.md")" "## Evidence" "and its comment.md"
+expect "$(python3 "$bundle" "$tmp/pb2" "$tmp/c.md" 7 $sha "" 0 weaker)" tribrach-pr-comment "with no key, the plain name"
+if python3 "$bundle" "$tmp/pb3" "$tmp/c.md" 7 nothex "" 0 x 2>/dev/null; then echo "FAIL a bad head was bundled"; exit 1; fi
+echo "ok   a head that isn't a commit is refused"
+if python3 "$bundle" "$tmp/pb3" "$tmp/c.md" 7 $sha 'a b' 0 x 2>/dev/null; then echo "FAIL a bad key was bundled"; exit 1; fi
+echo "ok   a key with a space is refused"
 
 rm -rf "$tmp"

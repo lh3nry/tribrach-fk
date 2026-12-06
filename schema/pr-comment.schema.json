@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tribrach-dev/tribrach/schema/pr-comment.schema.json",
+  "title": "Tribrach pull request comment bundle, version 1",
+  "description": "pr-comment.json in the artifact actions/pr-check uploads with `upload: true` (artifact tribrach-pr-comment[-<key>], next to comment.md, the comment's Markdown). It lets a workflow_run job or a GitHub App post the comment where the job's own token can't. A poster must treat it as untrusted: check head_sha is the run's head and the pull request is open at that head.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "pull_request", "head_sha", "key", "status", "fail_on"],
+  "properties": {
+    "format": { "const": "tribrach.pr-comment.v1" },
+    "pull_request": { "type": "integer", "minimum": 1 },
+    "head_sha": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "key": { "type": "string", "pattern": "^[A-Za-z0-9._/-]{0,64}$", "description": "The action's key input: names the comment when several checks run in one pull request." },
+    "status": { "type": "integer", "description": "0 when nothing named in fail_on happened." },
+    "fail_on": { "type": "string" }
+  }
+}
