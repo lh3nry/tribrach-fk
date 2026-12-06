@@ -49,6 +49,7 @@ SCHEMAS = {
         "rule-reviews.schema.json",
         "spec-check.schema.json",
         "kernel.schema.json",
+        "pr-comment.schema.json",
     )
 }
 REGISTRY = Registry().with_resources(
@@ -74,6 +75,7 @@ VERSIONS = validator("versions.schema.json")
 EVIDENCE = validator("evidence.schema.json")
 EVIDENCE_DIFF = validator("evidence-diff.schema.json")
 OWNERS = validator("owners.schema.json")
+PR_COMMENT = validator("pr-comment.schema.json")
 RULE_REVIEWS = validator("rule-reviews.schema.json")
 SPEC_CHECK = validator("spec-check.schema.json")
 STORE_FACETS = validator("store-facets.schema.json")
@@ -450,6 +452,7 @@ def main():
     failed |= check_goldens("versions", versions_problems)
     failed |= check_goldens("evidence", evidence_problems)
     failed |= check_goldens("owners", schema_only(OWNERS))
+    failed |= check_goldens("pr-comments", schema_only(PR_COMMENT))
     failed |= check_goldens("rule-reviews", schema_only(RULE_REVIEWS))
     failed |= check_goldens("spec-checks", schema_only(SPEC_CHECK))
     failed |= check_goldens("store-facets", store_facets_problems)
