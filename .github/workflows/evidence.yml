@@ -20,6 +20,11 @@ jobs:
         with:
           project: examples/booking-race
           owners: tests/owners/valid/layered.json
+          # The comment goes up as an artifact; the Tribrach Verification
+          # GitHub App installed here posts it, also on pull requests from
+          # forks. Without the App, the job summary still has it.
+          upload: "true"
+          comment: "false"
 
   # The reusable workflow, kept for projects that already call it. It only
   # writes its summary here, so the two don't edit one comment.
